@@ -1,0 +1,605 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#5ecda1">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="SF 여행">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="robots" content="noindex,nofollow">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="icon" type="image/png" href="icon-192.png">
+<link rel="manifest" href="manifest.webmanifest">
+<title>San Francisco Family Trip</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&family=Gothic+A1:wght@500;700;800&family=Noto+Sans+KR:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: 가족이 매일 아침 펼쳐 보는 여행 수첩, 담백하고 또렷하게
+   IDEA: 금문교 탑승권처럼 날짜 하나가 한 장의 일정표
+   PICTURE: 베이 지역 개략 지도 위에 그날 동선이 번호로 이어짐
+   COLOUR/TYPE: 안개 흰색 바탕, 인터내셔널 오렌지 포인트, 바다색 보조 / Gothic A1 + Noto Sans KR
+   LAYOUT: 날짜 띠 → 일정(좌)·지도(우) → 날씨·주의 → 전체 체크리스트 */
+:root{color-scheme:light dark;--bg:light-dark(#f6f5f1,#111416);--card:light-dark(#fff,#1a1f22);--ink:light-dark(#16191b,#eceae4);--mute:light-dark(#5d6468,#a3aaae);--line:light-dark(#dedbd3,#2c3337);--or:#c8402c;--or2:light-dark(#fbe7e2,#3a1f19);--sea:light-dark(#1f5f7a,#6fb3cf);--water:light-dark(#cfe2ea,#17303b);--land:light-dark(#efece4,#1d2326)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 "Noto Sans KR",system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Gothic A1","Noto Sans KR",sans-serif;font-weight:800;line-height:1.15;margin:0;text-wrap:balance}
+.band{padding:clamp(20px,3vw,40px) max(4vw,16px)}.wrap{max-width:1240px;margin:0 auto}
+a{color:var(--sea)}button{font:inherit;color:inherit;cursor:pointer}button:focus-visible,a:focus-visible,input:focus-visible{outline:3px solid var(--or);outline-offset:2px}
+.small{font-size:13px;color:var(--mute)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+.top{background:var(--or);color:#fff}.top .wrap{display:flex;flex-wrap:wrap;gap:12px 32px;align-items:end;justify-content:space-between}
+.top h1{font-size:clamp(30px,5vw,48px)}.top p{margin:6px 0 0;opacity:.92}
+.dd{text-align:right}.dd b{display:block;font:800 clamp(34px,6vw,56px)/1 "Gothic A1",sans-serif}
+.legs{display:flex;flex-wrap:wrap;gap:8px 20px;margin-top:14px;font-size:14px}.legs span{background:rgba(0,0,0,.16);padding:4px 10px;border-radius:6px;white-space:nowrap}
+</style>
+<header class="top band"><div class="wrap hdr">
+  <div class="eb">DEC 22 – DEC 31, 2026 · 9박 10일</div>
+  <h1>San Francisco <span>Family Trip</span></h1>
+  <p class="who">👨‍👩‍👧 아빠 · 엄마 · 고은이 <i>·</i> 📍 260 Yale Ave, Kensington</p>
+  <div class="dcard">
+    <div class="dl"><b id="dday">D-?</b><span id="ddl">출발까지</span></div>
+    <div class="dbar"><div class="trk"><i id="dfill"></i></div><div class="dlab"><span id="dchk">✅ 출발 전 할 일</span><span>✈️ 12/22 → 🛬 12/31</span></div></div>
+  </div>
+</div></header>
+
+<style>
+.tabs{position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:1px solid var(--line)}
+.tabs .row{display:flex;gap:8px;overflow-x:auto;scroll-snap-type:x mandatory;padding:12px max(4vw,16px);max-width:1240px;margin:0 auto}
+.tab{flex:none;scroll-snap-align:start;min-width:76px;min-height:56px;border:1px solid var(--line);background:var(--card);border-radius:10px;padding:6px 10px;text-align:left;line-height:1.25}
+.tab b{display:block;font:800 18px "Gothic A1",sans-serif}.tab span{font-size:12px;color:var(--mute)}
+.tab.on{background:var(--ink);color:var(--bg);border-color:var(--ink)}.tab.on span{color:inherit;opacity:.8}
+.tab i{display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--or);margin-left:4px;vertical-align:middle}
+</style>
+<nav class="tabs" aria-label="날짜 선택"><div class="row" id="tabs"></div></nav>
+
+<style>
+.main{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.1fr);gap:24px;align-items:start}
+@media(max-width:860px){.main{grid-template-columns:minmax(0,1fr)}}
+.dayh{display:flex;flex-wrap:wrap;gap:6px 14px;align-items:baseline;margin-bottom:6px}.dayh h2{font-size:clamp(26px,4vw,38px)}
+.tag{font-size:13px;padding:3px 9px;border-radius:20px;background:var(--or2);color:var(--or);font-weight:700;white-space:nowrap}
+.sum{color:var(--mute);margin:0 0 16px}
+.tl{list-style:none;margin:0;padding:0}
+.tl li{display:grid;grid-template-columns:62px minmax(0,1fr);gap:12px;padding:12px 0;border-top:1px solid var(--line)}
+.tl .t{font:800 17px "Gothic A1",sans-serif;color:var(--or);white-space:nowrap}
+.tl .x b{font-weight:700}.tl .x p{margin:2px 0 0;font-size:14px;color:var(--mute)}
+.tl a.pin{color:var(--ink);font-weight:700;text-decoration:underline;text-decoration-color:var(--or);text-underline-offset:4px}
+.acts{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}.acts a,.acts button{display:inline-flex;align-items:center;gap:4px;min-height:34px;padding:0 10px;border-radius:17px;border:1px solid var(--line);background:var(--card);color:var(--ink);font-size:13px;font-weight:700;text-decoration:none}
+.acts a.go{background:#1a73e8;border-color:#1a73e8;color:#fff}
+.tl li.hl{background:var(--or2);margin-inline:-10px;padding-inline:10px;border-radius:8px}
+.mapbox{background:var(--card);border:1px solid var(--line);border-radius:14px;overflow:hidden;position:sticky;top:96px}
+@media(max-width:860px){.mapbox{position:relative;top:0}}
+.fig{position:relative;height:min(62vh,560px);min-height:340px;background:#aadaff}
+#map{position:absolute;inset:0;background:#aadaff;font:inherit}
+.leaflet-container a{color:#1a73e8}
+.mk{display:flex;align-items:center;gap:6px;white-space:nowrap;pointer-events:auto}
+.mk b{flex:none;display:grid;place-items:center;width:26px;height:26px;border-radius:50%;background:#c8402c;color:#fff;font:800 13px "Gothic A1",sans-serif;border:2px solid #fff;box-shadow:0 1px 4px rgba(0,0,0,.35)}
+.mk.h b{background:#1f5f7a;font-size:11px}.mk.on b{background:#202124;transform:scale(1.15)}
+.mk span{font:700 13px "Noto Sans KR",sans-serif;color:#202124;text-shadow:0 0 3px #fff,0 0 3px #fff,0 0 3px #fff}
+.dot{width:9px;height:9px;border-radius:50%;background:#8a8f93;border:1.5px solid #fff;opacity:.8}
+.rl{font:700 13px "Noto Sans KR",sans-serif;color:#5f6368;text-shadow:0 0 3px #fff,0 0 3px #fff;white-space:nowrap;text-align:center;transform:translate(-50%,-50%)}
+.rl.sea{color:#4a7fa8;font-style:italic;font-weight:500}
+.fig>svg{position:absolute;inset:0;width:100%;height:100%}
+.ctl{position:absolute;right:10px;top:10px;display:flex;flex-direction:column;gap:6px;z-index:500}
+.ctl button{height:40px;border-radius:8px;border:0;background:#fff;color:#202124;box-shadow:0 1px 4px rgba(0,0,0,.3);font-weight:700}
+.ctl button.w{width:auto;padding:0 10px;font-size:13px}
+.main.one{grid-template-columns:minmax(0,1fr)}
+.info{padding:12px 16px;border-top:1px solid var(--line);font-size:14px}.info:empty{display:none}
+.info b{font-size:16px}
+</style>
+<section class="band sheet"><div class="wrap card wxbar" id="wx"></div><div class="wrap main">
+  <div>
+    <div class="dayh"><h2 id="dt"></h2><span class="tag" id="dtag"></span><a class="wxb" id="wxb" target="_blank" rel="noopener" title="실시간 예보 보기"></a></div>
+    <p class="sum" id="dsum"></p>
+    <ol class="tl" id="tl"></ol>
+  </div>
+  <div class="mapbox">
+    <div class="fig" id="fig"><div id="map" role="application" aria-label="그날 동선 지도"></div>
+      <div class="ctl"><button class="w" id="zday">이 날</button><button class="w" id="zall">전체</button></div>
+    </div>
+    <div class="info" id="info"></div>
+    <div class="acts" style="padding:10px 16px 14px;margin:0"><a class="go" id="groute" href="#" target="_blank" rel="noopener">🧭 경로보기</a></div>
+  </div>
+</div></section>
+
+<style>
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.4fr);gap:24px}@media(max-width:860px){.two{grid-template-columns:minmax(0,1fr)}}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:20px}
+.card h3{font-size:20px;margin-bottom:10px}
+.wx{display:flex;gap:18px;align-items:center;flex-wrap:wrap}.wx .deg{font:800 clamp(36px,6vw,48px)/1 "Gothic A1",sans-serif}.wx .deg small{font-size:20px;color:var(--mute)}
+.btn{display:inline-flex;align-items:center;min-height:44px;padding:0 16px;border-radius:10px;background:var(--sea);color:#fff;text-decoration:none;font-weight:700;margin-top:12px}
+.wxbar{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;padding:10px 14px;font-size:14px}
+.wxbar .we{font-size:26px;line-height:1}.wxbar .tp{font:800 20px "Gothic A1",sans-serif;white-space:nowrap}.wxbar .tp small{font-size:14px;color:var(--mute);font-weight:700}
+.wxbar .wd{flex:1 1 220px;color:var(--mute);font-size:13px;line-height:1.45}.wxbar .wd b{color:var(--ink)}
+.wxbar .lk{font-weight:700;white-space:nowrap;font-size:13px}
+.ti{font-style:normal;font-size:14px}
+.wpick{display:flex;gap:4px}.wpick button{width:34px;height:34px;padding:0;border:1px solid var(--line);background:var(--bg);border-radius:8px;font-size:17px;line-height:1}.wpick button.on{border-color:var(--or);background:var(--or2)}.wpick .clr{width:auto;padding:0 8px;font-size:12px}
+.care{margin:0;padding:0;list-style:none}.care li{margin:8px 0;padding-left:28px;text-indent:-28px}.care li::before{content:"💡";display:inline-block;width:28px;text-indent:0}.care li.warn::before{content:"⚠️"}
+</style>
+<section class="band" style="padding-top:0"><div class="wrap">
+  <div class="card" style="margin-bottom:14px"><h3>🎒 오늘 챙길 것</h3><ul class="chk" id="pk"></ul></div>
+  <div class="card"><h3>📌 이 날 신경 쓸 것</h3><ul class="care" id="care"></ul></div>
+</div></section>
+
+<style>
+.all{background:var(--card);border-top:1px solid var(--line)}
+.all h2{font-size:clamp(24px,3.5vw,32px);margin-bottom:16px}
+.grid3{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:24px}
+.chk{list-style:none;margin:0;padding:0}.chk li{border-top:1px solid var(--line)}
+.chk label{display:flex;gap:12px;align-items:flex-start;padding:10px 0;cursor:pointer;min-height:44px}
+.chk input{width:22px;height:22px;margin-top:2px;accent-color:var(--or);flex:none}
+.chk input:checked+span{text-decoration:line-through;color:var(--mute)}
+table{width:100%;border-collapse:collapse;font-size:14px}th,td{padding:8px 6px;border-top:1px solid var(--line);text-align:left;vertical-align:top}th{font-weight:700}
+td.c{text-align:center;white-space:nowrap}.no{color:var(--or);font-weight:700}
+.stack thead{}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--mute)}.stack td:empty{display:none}}
+.foot{font-size:13px;color:var(--mute)}
+</style>
+<section class="band all"><div class="wrap">
+  <h2>📝 출발 전 해둘 일</h2>
+  <div class="grid3">
+    <div><h3 style="font-size:18px;margin-bottom:8px">✅ 예약·확인</h3><ul class="chk" id="chk"></ul></div>
+    <div><h3 style="font-size:18px;margin-bottom:8px">🗓️ 연말 휴무 (확인된 것)</h3>
+      <table class="stack"><thead><tr><th>장소</th><th>12/24</th><th>12/25</th><th>비고</th></tr></thead><tbody id="hol"></tbody></table>
+    </div>
+    <div><h3 style="font-size:18px;margin-bottom:8px">🚨 여행 전체 주의</h3><ul class="care" id="gen"></ul></div>
+  </div>
+</div></section>
+
+<style>
+@media(max-width:600px){
+ body{font-size:15px;padding-bottom:calc(72px + env(safe-area-inset-bottom))}
+ .top{padding:calc(14px + env(safe-area-inset-top)) 16px 14px}
+ .top .wrap{flex-wrap:nowrap;align-items:flex-start;gap:10px}.top .wrap>div:first-child{flex:1}
+ .top h1{font-size:24px}.top p{font-size:13px;margin-top:4px}
+ .legs{gap:6px;margin-top:10px;font-size:12px}.legs span{padding:3px 8px}
+ .dd b{font-size:30px}.dd span{font-size:12px}
+ .tabs .row{padding:8px 12px;gap:6px}.tab{min-width:64px;min-height:48px;padding:5px 8px}.tab b{font-size:15px}.tab span{font-size:11px}
+ .band{padding:14px 12px}
+ .wxbar{padding:10px 12px;gap:6px 10px}.wxbar .wd{flex-basis:100%;order:3}.wxbar .wpick{order:4}.wxbar .lk{order:2;margin-left:auto}
+ .dayh h2{font-size:22px}.sum{font-size:14px;margin-bottom:8px}
+ .tl li{grid-template-columns:48px minmax(0,1fr);gap:8px;padding:10px 0}.tl .t{font-size:14px}
+ .acts a,.acts button{min-height:36px;padding:0 10px}
+ .fig{height:52vh;min-height:300px}
+ .card{padding:14px;border-radius:12px}.card h3{font-size:17px}
+ .care li{font-size:14px}
+ .all h2{font-size:21px}
+}
+.bnav{display:none}
+@media(max-width:600px){
+ .bnav{display:flex;position:fixed;left:0;right:0;bottom:0;z-index:900;gap:8px;padding:8px 12px calc(8px + env(safe-area-inset-bottom));background:var(--bg);border-top:1px solid var(--line);box-shadow:0 -2px 10px rgba(0,0,0,.08)}
+ .bnav button{flex:1;min-height:48px;border-radius:12px;border:1px solid var(--line);background:var(--card);font-weight:800;font-size:14px}
+ .bnav .mid{flex:1.2;background:var(--or);color:#fff;border-color:var(--or)}
+ .bnav button:disabled{opacity:.35}
+}
+
+</style>
+<style>
+.tl .x p{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:pointer}.tl .x p.open{white-space:normal}
+.dayh h2 .sub{display:block;font-size:15px;font-weight:600;color:var(--mute);margin-top:4px;letter-spacing:0}
+/* weather badge */
+.wxb{display:inline-flex;align-items:center;gap:4px;padding:4px 10px 4px 6px;border-radius:999px;background:var(--card);box-shadow:var(--sh);color:var(--ink);text-decoration:none;font-size:14px;white-space:nowrap;min-height:32px}
+.wxb .wi2{font-size:20px;line-height:1}.wxb b{font-weight:800}.wxb small{color:var(--mute);font-size:12px}
+.dayh{align-items:center}
+/* APP SKIN: 바다 파랑(주) + 금문교 코랄(포인트), 둥근 카드, 부드러운 그림자 */
+:root{--bg:light-dark(#f1f4f8,#0e1317);--card:light-dark(#ffffff,#182027);--ink:light-dark(#132130,#e9eef3);--mute:light-dark(#687687,#97a4b1);--line:light-dark(#e2e8ef,#25303a);--or:#ef5a3c;--or2:light-dark(#fff1ec,#3b221c);--sea:light-dark(#1e6bb8,#6fb0ec);--pri:#1e6bb8;--pri2:light-dark(#e8f1fb,#16283a);--sh:0 1px 2px rgba(16,32,48,.06),0 4px 14px rgba(16,32,48,.06)}
+body{background:var(--bg);font-family:"Noto Sans KR",system-ui,-apple-system,sans-serif}
+.top{background:linear-gradient(140deg,#1e6bb8 0%,#1f8fb0 55%,#29a59a 100%);border-radius:0 0 26px 26px}
+.top h1{letter-spacing:-.01em}
+.legs span{background:rgba(255,255,255,.16);border-radius:999px;backdrop-filter:blur(4px)}
+.dd b{font-size:clamp(30px,5vw,48px)}
+.tabs{background:color-mix(in srgb,var(--bg) 88%,transparent);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);border-bottom:0}
+.tab{border:0;background:var(--card);border-radius:16px;box-shadow:var(--sh)}
+.tab.on{background:var(--pri);color:#fff;box-shadow:0 4px 14px rgba(30,107,184,.35)}
+.tab i{background:var(--or)}
+.card,.wxbar{border:0;border-radius:20px;box-shadow:var(--sh);background:var(--card)}
+.wxbar{background:linear-gradient(120deg,var(--pri2),var(--card) 70%)}
+.wxbar .lk{color:var(--pri);text-decoration:none;background:var(--card);padding:6px 12px;border-radius:999px;box-shadow:var(--sh)}
+.wpick button{border:0;background:var(--card);box-shadow:var(--sh);border-radius:12px}.wpick button.on{background:var(--or2);box-shadow:0 0 0 2px var(--or) inset}
+.dayh h2{letter-spacing:-.01em}
+.tag{background:var(--pri2);color:var(--pri)}
+.tl{display:grid;gap:10px}
+.tl li{background:var(--card);border:0;border-radius:18px;box-shadow:var(--sh);padding:14px 14px 14px 12px;margin:0}
+.tl li.hl{background:var(--or2);margin:0;padding:14px 14px 14px 12px}
+.tl .t{display:inline-block;align-self:start;background:var(--pri2);color:var(--pri);border-radius:10px;padding:4px 0;text-align:center;font-size:13px}
+.tl a.pin{text-decoration:none;color:var(--ink)}
+.tl .x p{margin-top:3px}
+.acts a.go{background:var(--pri2);border:0;color:var(--pri);border-radius:999px;min-height:32px;font-size:13px;padding:0 12px}
+.mapbox{border:0;border-radius:22px;box-shadow:var(--sh)}
+.ctl button{border-radius:12px}
+.btn{background:var(--pri);border-radius:999px}
+.care li{background:var(--bg);border-radius:12px;padding:10px 12px 10px 40px;text-indent:-28px;margin:6px 0}
+.all{background:var(--bg);border-top:0}
+.all .grid3>div{background:var(--card);border-radius:20px;box-shadow:var(--sh);padding:18px}
+.chk li{border-top:1px solid var(--line)}.chk li:first-child{border-top:0}
+.chk input{accent-color:var(--pri)}
+table th,table td{border-top:1px solid var(--line)}
+.mk b{background:var(--or)}.mk.h b{background:var(--pri)}
+@media(max-width:600px){
+ .top{border-radius:0 0 22px 22px;padding-bottom:18px}
+ .tabs .row{padding:10px 12px}
+ .tab{min-width:70px;border-radius:14px}
+ .tl li{grid-template-columns:54px minmax(0,1fr);padding:12px 12px 12px 10px}
+ .tl .t{font-size:12px;padding:4px 0}
+ .card,.wxbar{border-radius:18px}
+ .mapbox{border-radius:18px}
+ .bnav{background:color-mix(in srgb,var(--card) 82%,transparent);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);border-top:0;box-shadow:0 -4px 20px rgba(16,32,48,.10);gap:10px}
+ .bnav button{border:0;background:var(--bg);border-radius:16px;color:var(--ink);white-space:nowrap}
+ .bnav .mid{background:var(--pri);color:#fff;box-shadow:0 4px 14px rgba(30,107,184,.35)}
+ .all .grid3>div{padding:14px;border-radius:18px}
+}
+.drop{text-align:left;margin-top:8px;border:1px solid var(--line);border-radius:12px;background:var(--card);overflow:hidden}
+.drop summary{list-style:none;cursor:pointer;padding:9px 12px;font-size:14px;font-weight:700;display:flex;align-items:center;gap:6px}
+.drop summary::-webkit-details-marker{display:none}
+.drop summary::after{content:'▾';margin-left:auto;color:var(--mute);transition:transform .2s}
+.drop[open] summary::after{transform:rotate(180deg)}
+.drop summary span{font-weight:400;color:var(--mute);font-size:12px}
+.drop .dh{padding:8px 12px 2px;font-size:12px;font-weight:700;color:var(--mute);border-top:1px solid var(--line)}
+.drop .dr{padding:6px 12px}
+.drop .dr a{font-size:14px;font-weight:700;color:var(--ink);text-decoration:none}
+.drop .dd{text-align:left;font-size:12.5px;color:var(--mute);margin-top:1px}
+.drop .dr.off .dn{font-size:14px;color:var(--mute);text-decoration:line-through}
+
+/* MINT SKIN: 민트 헤더 + 허니듀 시트, 하늘색 아이콘 타일, 블루 포인트 (참고 디자인) */
+:root{color-scheme:light;--mint:#5ecda1;--mint2:#dff7e2;--honey:#f1fff3;--void:#0e3e3e;--sky:#8ab9f8;--blue:#2f6be8;--ocean:#0068ff;
+ --bg:#f1fff3;--card:#ffffff;--ink:#0e3e3e;--mute:#5b7a74;--line:#cdeedb;--or:#2f6be8;--or2:#e3eefe;--sea:#0068ff;--pri:#2f6be8;--pri2:#e3eefe;--sh:none}
+body{background:var(--honey);color:var(--ink);font-family:"Poppins","Noto Sans KR",system-ui,-apple-system,sans-serif}
+h1,h2,h3{font-family:"Poppins","Noto Sans KR",sans-serif;font-weight:700;color:var(--void)}
+.top{background:var(--mint);color:var(--void);border-radius:0;padding-bottom:22px}
+.top h1{color:var(--void);font-weight:700;letter-spacing:-.01em}.top p{color:var(--void);opacity:.75}
+.dd{background:var(--honey);border-radius:18px;padding:12px 20px;text-align:center;min-width:120px}
+.dd b{color:var(--void);font-family:"Poppins",sans-serif;font-weight:700}.dd span{font-size:13px;color:var(--void);opacity:.8}
+.legs span{background:rgba(255,255,255,.35);color:var(--void);border-radius:999px;backdrop-filter:none;font-weight:500}
+.tabs{background:var(--mint);backdrop-filter:none;-webkit-backdrop-filter:none;border:0}
+.tab{background:var(--sky);color:#fff;border:0;border-radius:20px;box-shadow:none;text-align:center;min-width:78px}
+.tab b{font-family:"Poppins",sans-serif;font-weight:700;color:#fff}.tab span{color:#fff;opacity:.95}
+.tab.on{background:var(--blue);color:#fff;box-shadow:0 0 0 3px #fff inset}
+.tab i{background:#fff}
+.sheet{background:var(--honey);border-radius:44px 44px 0 0;margin-top:-2px;position:relative;box-shadow:0 -1px 0 var(--honey)}
+.tabs{padding-bottom:22px}
+.sheet::before{content:"";position:absolute;left:0;right:0;top:-24px;height:80px;background:var(--mint);z-index:-1}
+.dayh h2{color:var(--void)}.dayh h2 .sub{color:var(--mute);font-weight:500}
+.tag{background:var(--mint2);color:var(--void);font-weight:600}
+.sum{color:var(--mute)}
+.wxb{background:#fff;box-shadow:0 0 0 1px var(--line) inset}
+/* 일정: 거래내역처럼 아이콘 타일 + 제목 + 파란 시간 */
+.tl{gap:4px}
+.tl li{display:grid;grid-template-columns:58px minmax(0,1fr);gap:14px;background:transparent;box-shadow:none;border-radius:20px;padding:10px 8px;align-items:start}
+.tl li.hl{background:var(--mint2);padding:10px 8px}
+.tl .ic{width:58px;height:58px;border-radius:20px;background:var(--sky);display:grid;place-items:center;font-size:28px;line-height:1}
+.tl li.hl .ic{background:var(--blue)}
+.tl .x{padding-top:2px}
+.tl .x>a.pin,.tl .x>b{display:block;font-weight:600;font-size:16px;color:var(--void);line-height:1.35}
+.tl .t{display:block;background:none;padding:0;margin-top:2px;text-align:left;color:var(--ocean);font:600 13px "Poppins",sans-serif;border-radius:0}
+.tl .x p{color:var(--mute);margin-top:4px;font-size:13.5px}
+.acts a.go,.acts button{background:var(--mint);color:var(--void);border:0;border-radius:999px;font-weight:600}
+.drop{background:#fff;border:0;border-radius:18px;box-shadow:0 0 0 1px var(--line) inset}
+.drop .dh{border-top-color:var(--line)}
+.mapbox{background:#fff;border-radius:28px;box-shadow:0 0 0 1px var(--line) inset;overflow:hidden}
+.ctl button{border-radius:14px;color:var(--void)}
+.card,.wxbar{background:var(--mint2);box-shadow:none;border-radius:28px}
+.card h3{color:var(--void)}
+.care li{background:var(--honey);border-radius:16px}
+.chk input{accent-color:var(--mint)}
+.chk li{border-top-color:#c6ead2}
+.all{background:var(--honey)}
+.all .grid3>div{background:var(--mint2);box-shadow:none;border-radius:28px}
+.btn{background:var(--mint);color:var(--void)}
+.mk b{background:var(--blue)}.mk.h b{background:#1ea97c}.mk.on b{background:var(--void)}
+.wpick button.on{background:var(--pri2);box-shadow:0 0 0 2px var(--blue) inset}
+@media(max-width:600px){
+ .top{padding-bottom:16px}
+ .dd{padding:10px 14px;min-width:96px;border-radius:16px}
+ .tabs .row{padding:6px 12px 2px}
+ .tab{min-width:70px;border-radius:18px}
+ .sheet{border-radius:36px 36px 0 0;padding-top:22px}
+ .tl li{grid-template-columns:52px minmax(0,1fr);gap:12px;padding:8px 6px}
+ .tl .ic{width:52px;height:52px;border-radius:18px;font-size:25px}
+ .tl .t{font-size:12.5px;padding:0}
+ .card,.wxbar,.all .grid3>div{border-radius:24px}
+ .mapbox{border-radius:24px}
+ .bnav{background:var(--mint2);border-radius:36px 36px 0 0;box-shadow:none;backdrop-filter:none;-webkit-backdrop-filter:none;padding:12px 16px calc(12px + env(safe-area-inset-bottom))}
+ .bnav button{background:transparent;color:var(--void);font-weight:600}
+ .bnav .mid{background:var(--mint);color:var(--void);box-shadow:none;border-radius:20px}
+}
+
+/* GOLDEN GATE ACCENT: 인터내셔널 오렌지(#c0362c) 메인, 민트·하늘색과 보색 대비, 버튼 입체감 */
+:root{--gg:#d9452f;--gg-d:#a92a1f;--gg-l:#ffe5dd;--or:#c0362c;--or2:#ffe5dd;--pri:#c0362c;--pri2:#ffe9e2}
+.tab.on{background:linear-gradient(180deg,#e6553d,#c0362c);box-shadow:0 4px 0 #8f2218,0 8px 14px rgba(143,34,24,.28);transform:translateY(-2px)}
+.tab{box-shadow:0 3px 0 #6f9fe0,0 6px 10px rgba(47,107,232,.15);transition:transform .12s,box-shadow .12s}
+.tab:active{transform:translateY(2px);box-shadow:0 1px 0 #6f9fe0}
+.tl .t{color:var(--gg-d)}
+.tl li.hl{background:var(--gg-l)}.tl li.hl .ic{background:linear-gradient(180deg,#e6553d,#c0362c);box-shadow:0 3px 0 #8f2218}
+.tl .ic{box-shadow:0 3px 0 #6f9fe0,inset 0 1px 0 rgba(255,255,255,.45)}
+.acts a.go,.acts button,.btn{background:linear-gradient(180deg,#e6553d,#c0362c);color:#fff;box-shadow:0 3px 0 #8f2218,0 6px 12px rgba(143,34,24,.22),inset 0 1px 0 rgba(255,255,255,.3);transition:transform .1s,box-shadow .1s}
+.acts a.go:active,.acts button:active,.btn:active{transform:translateY(2px);box-shadow:0 1px 0 #8f2218}
+.drop summary{background:#fff;box-shadow:0 2px 0 var(--line)}
+.wxb{box-shadow:0 0 0 1px var(--line) inset,0 3px 0 #bfe3cc}
+.ctl button{background:#fff;box-shadow:0 3px 0 #c9d6d2,0 5px 10px rgba(0,0,0,.12)}
+.ctl button:active{transform:translateY(2px);box-shadow:0 1px 0 #c9d6d2}
+.dd{box-shadow:0 4px 0 #3fae84,0 10px 18px rgba(14,62,62,.15)}
+.dd b{color:var(--gg-d)}
+.tag{box-shadow:0 2px 0 #bfe3cc}
+.mk b{background:var(--or)}.mk.on b{background:var(--void)}
+.chk input{accent-color:#c0362c}
+.wpick button.on{background:var(--gg-l);box-shadow:0 0 0 2px var(--or) inset}
+.care li.warn{background:#fff3ef}
+@media(max-width:600px){
+ .bnav button{background:#fff;box-shadow:0 3px 0 #bfe3cc,0 6px 10px rgba(14,62,62,.08);border-radius:18px}
+ .bnav button:active{transform:translateY(2px);box-shadow:0 1px 0 #bfe3cc}
+ .bnav .mid{background:linear-gradient(180deg,#e6553d,#c0362c);color:#fff;box-shadow:0 4px 0 #8f2218,0 8px 14px rgba(143,34,24,.25)}
+ .bnav .mid:active{transform:translateY(2px);box-shadow:0 1px 0 #8f2218}
+}
+
+/* MOBILE FRIENDLY: 위치 버튼을 오른쪽 둥근 버튼으로, 헤더·간격 압축 */
+.tl li{grid-template-columns:58px minmax(0,1fr) 44px}
+.tl li:not(:has(.pb)) .x{grid-column:2/4}
+.pb{align-self:center;width:44px;height:44px;border-radius:50%;display:grid;place-items:center;font-size:19px;text-decoration:none;background:linear-gradient(180deg,#e6553d,#c0362c);box-shadow:0 3px 0 #8f2218,0 6px 12px rgba(143,34,24,.22),inset 0 1px 0 rgba(255,255,255,.3);transition:transform .1s,box-shadow .1s}
+.pb:active{transform:translateY(2px);box-shadow:0 1px 0 #8f2218}
+@media(max-width:600px){
+ .top{padding:calc(10px + env(safe-area-inset-top)) 14px 12px}
+ .top .wrap{align-items:center;gap:10px}
+ .top h1{font-size:20px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+ .top p{font-size:11.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:2px}
+ .dd{padding:6px 12px;min-width:0;border-radius:14px;box-shadow:0 3px 0 #3fae84}
+ .dd b{font-size:22px}.dd span{font-size:11px}
+ .tabs{padding-bottom:18px}
+ .tabs .row{padding:4px 12px 6px;gap:8px}
+ .tab{min-width:64px;min-height:50px;padding:6px 8px;border-radius:16px}
+ .tab b{font-size:15px}.tab span{font-size:10.5px}
+ .sheet{border-radius:30px 30px 0 0;padding:18px 12px 12px}
+ .dayh{gap:6px 8px}.dayh h2{font-size:21px}.dayh h2 .sub{font-size:13px;margin-top:2px}
+ .tag{font-size:12px;padding:3px 8px}.wxb{font-size:13px;min-height:30px}
+ .sum{font-size:13.5px;line-height:1.5;margin-bottom:10px}
+ .tl{gap:2px}
+ .tl li{grid-template-columns:46px minmax(0,1fr) 40px;gap:10px;padding:8px 4px}
+ .tl .ic{width:46px;height:46px;border-radius:16px;font-size:22px}
+ .tl .x>a.pin,.tl .x>b{font-size:15px}
+ .tl .t{font-size:12px}
+ .tl .x p{font-size:13px;margin-top:2px}
+ .pb{width:40px;height:40px;font-size:17px}
+ .fig{height:58vh;min-height:320px}
+ .card{padding:14px 14px 10px}.card h3{font-size:16px;margin-bottom:6px}
+ .chk label{padding:8px 0;min-height:40px;font-size:14px}
+ .care li{font-size:13.5px;padding:8px 10px 8px 38px}
+ .band{padding:12px}
+ .bnav{padding:10px 14px calc(10px + env(safe-area-inset-bottom));gap:10px}
+ .bnav button{min-height:46px;font-size:14px}
+}
+
+/* DATE STRIP: 달력 칩 (요일 · 날짜 숫자 · 아이콘) */
+.tabs .row{gap:8px;scrollbar-width:none}.tabs .row::-webkit-scrollbar{display:none}
+.tab{position:relative;flex:none;width:58px;min-width:58px;min-height:0;height:84px;padding:8px 0 6px;border-radius:20px;display:flex;flex-direction:column;align-items:center;justify-content:space-between;text-align:center;line-height:1;background:rgba(255,255,255,.28);color:var(--void);box-shadow:inset 0 0 0 1px rgba(255,255,255,.45);transform:none}
+.tab .tw{font-size:11.5px;font-weight:600;color:var(--void);opacity:.75}
+.tab b{display:block;font:700 22px/1 "Poppins",sans-serif;color:var(--void)}
+.tab .te{font-size:17px;line-height:1}
+.tab i{position:absolute;top:7px;right:8px;width:6px;height:6px;margin:0;background:#c0362c;border-radius:50%}
+.tab:active{transform:translateY(1px)}
+.tab.on{background:#fff;box-shadow:0 4px 0 #3fae84,0 10px 16px rgba(14,62,62,.18);transform:translateY(-2px)}
+.tab.on b{color:#c0362c}.tab.on .tw{color:#c0362c;opacity:1}
+@media(max-width:600px){.tab{width:54px;min-width:54px;height:78px;border-radius:18px;padding:7px 0 6px}.tab b{font-size:20px}.tab .te{font-size:16px}.tabs .row{gap:7px;padding:6px 12px 4px}}
+
+/* HEADER: 가운데 정렬 타이틀 + 흰 카드(D-day·진행 막대) */
+.top{text-align:center;padding:calc(18px + env(safe-area-inset-top)) 16px 18px}
+.hdr{display:block!important;max-width:760px}
+.hdr .eb{font:600 11.5px/1 "Poppins",sans-serif;letter-spacing:.14em;color:var(--void);opacity:.7}
+.hdr h1{margin:8px 0 0;font:700 clamp(26px,5vw,40px)/1.1 "Poppins",sans-serif;letter-spacing:-.02em;color:var(--void);white-space:normal}
+.hdr h1 span{font-weight:500;color:#fff;text-shadow:0 1px 0 rgba(14,62,62,.18)}
+.hdr .who{margin:8px 0 0;font-size:13px;color:var(--void);opacity:.8;white-space:normal}
+.hdr .who i{font-style:normal;margin:0 6px;opacity:.6}
+.dcard{display:flex;align-items:center;gap:16px;margin:14px auto 0;max-width:520px;background:var(--honey);border-radius:22px;padding:12px 18px;box-shadow:0 4px 0 #3fae84,0 12px 20px rgba(14,62,62,.15);text-align:left}
+.dcard .dl{flex:none;display:flex;flex-direction:column;align-items:center;min-width:64px}
+.dcard .dl b{font:700 26px/1 "Poppins",sans-serif;color:#c0362c}
+.dcard .dl span{font-size:11.5px;color:var(--mute);margin-top:4px}
+.dbar{flex:1;min-width:0}
+.dbar .trk{height:12px;border-radius:999px;background:#d7efe0;overflow:hidden;box-shadow:inset 0 1px 2px rgba(14,62,62,.12)}
+.dbar .trk i{display:block;height:100%;width:4%;border-radius:999px;background:linear-gradient(90deg,#e6553d,#c0362c)}
+.dlab{display:flex;justify-content:space-between;margin-top:6px;font-size:11px;color:var(--mute);white-space:nowrap}
+.dlab span:first-child{font-weight:600;color:var(--void)}
+@media(max-width:600px){
+ .top{padding:calc(14px + env(safe-area-inset-top)) 14px 14px}
+ .hdr .eb{font-size:10.5px}
+ .hdr h1{font-size:25px;margin-top:6px}
+ .hdr .who{font-size:12px;margin-top:6px}
+ .dcard{margin-top:12px;padding:10px 14px;gap:12px;border-radius:18px;box-shadow:0 3px 0 #3fae84,0 8px 14px rgba(14,62,62,.12)}
+ .dcard .dl{min-width:56px}.dcard .dl b{font-size:22px}
+ .dbar .trk{height:10px}
+}
+.tabs .row{scroll-padding-inline:12px}
+</style>
+<nav class="bnav" aria-label="날짜 이동"><button id="bprev">◀ 이전</button><button class="mid" id="bmap">🗺️ 지도</button><button id="bnext">다음 ▶</button></nav>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script>
+{
+const P={
+ home:{n:'이모네 (켄싱턴)',a:'260 Yale Avenue, Kensington, CA 94708',ll:[37.909,-122.280]},
+ sfo:{n:'샌프란시스코 공항 (SFO)',a:'San Francisco International Airport',ll:[37.6213,-122.379]},
+ grotto:{n:'올드 피셔맨스 그로토',a:"Old Fisherman's Grotto, 39 Fishermans Wharf, Monterey, CA",ll:[36.6043,-121.8929]},
+ tomo:{n:'토모 스시 (데일리시티)',a:'Tomo Sushi & Teriyaki, 1901 Junipero Serra Blvd, Daly City, CA 94014',ll:[37.7021,-122.4706]},
+ baker:{n:'베이커 비치 (금문교 노을)',a:'Baker Beach, 1770 Gibson Rd, San Francisco, CA',ll:[37.7936,-122.4836]},
+ badm:{n:'베이 에어리어 디스커버리 뮤지엄',a:'Bay Area Discovery Museum, 557 McReynolds Rd, Sausalito, CA 94965',ll:[37.8357,-122.4762]},
+ union:{n:'유니언스퀘어',a:'Union Square, San Francisco',ll:[37.788,-122.4075]},
+ opera:{n:'워 메모리얼 오페라하우스',a:'War Memorial Opera House, 301 Van Ness Ave, San Francisco',ll:[37.7782,-122.421]},
+ deyoung:{n:'디영 뮤지엄 (파라오의 보물전)',a:'de Young Museum, 50 Hagiwara Tea Garden Dr, San Francisco',ll:[37.7715,-122.4687]},
+ calacad:{n:'캘리포니아 과학관',a:'California Academy of Sciences, 55 Music Concourse Dr, San Francisco',ll:[37.7699,-122.4661]},
+ ucb:{n:'UC 버클리 (새더 게이트)',a:'Sather Gate, UC Berkeley, Berkeley, CA',ll:[37.8703,-122.2595]},
+ tilden:{n:'틸든 증기기관차 (Redwood Valley Railway)',a:'2481 Grizzly Peak Blvd, Orinda, CA',ll:[37.884,-122.2435]},
+ whale:{n:'몬터레이 고래 투어 (피셔맨스 워프)',a:"Fisherman's Wharf, Monterey, CA",ll:[36.6037,-121.8936]},
+ aqua:{n:'몬터레이 베이 아쿠아리움',a:'Monterey Bay Aquarium, 886 Cannery Row, Monterey',ll:[36.6182,-121.9019]},
+ muir:{n:'뮤어우즈 (레드우드 숲)',a:'Muir Woods National Monument, Mill Valley, CA',ll:[37.8916,-122.5711]},
+ sausal:{n:'소살리토',a:'Sausalito, CA',ll:[37.8591,-122.4853]},
+ ghir:{n:'기라델리 스퀘어',a:'Ghirardelli Square, 900 North Point St, San Francisco',ll:[37.8059,-122.4228]},
+ palace:{n:'팰리스 오브 파인아트',a:'Palace of Fine Arts, 3601 Lyon St, San Francisco, CA 94123',ll:[37.8029,-122.4484]},
+ chinatown:{n:'차이나타운 (드래곤 게이트)',a:'Dragon Gate, Grant Ave & Bush St, San Francisco, CA 94108',ll:[37.7906,-122.4058]},
+ fairmont:{n:'페어몬트 호텔 진저브레드 하우스',a:'Fairmont San Francisco, 950 Mason St, San Francisco, CA 94108',ll:[37.7924,-122.4102]},
+ stfran:{n:'웨스틴 세인트프랜시스 (슈가 캐슬)',a:'The Westin St. Francis, 335 Powell St, San Francisco, CA 94102',ll:[37.7880,-122.4087]},
+ legion:{n:'리전 오브 아너 미술관',a:'Legion of Honor, 100 34th Ave, San Francisco, CA 94121',ll:[37.7845,-122.5008]},
+ ssg:{n:'서터-스톡턴 주차장',a:'Sutter-Stockton Garage, 444 Stockton St, San Francisco, CA 94108',ll:[37.7899,-122.4066]},
+ pag:{n:'퍼포밍 아츠 주차장',a:'Performing Arts Garage, 360 Grove St, San Francisco, CA 94102',ll:[37.7779,-122.4215]},
+ np451:{n:'451 노스포인트 주차장',a:'451 North Point St, San Francisco, CA 94133',ll:[37.8058,-122.4140]},
+ psq:{n:'포츠머스 스퀘어 주차장',a:'Portsmouth Square Garage, 733 Kearny St, San Francisco, CA 94108',ll:[37.7950,-122.4049]},
+ castrolot:{n:'카스트로/18번가 공영주차장',a:'457 Castro St, San Francisco, CA 94114',ll:[37.7610,-122.4351]},
+ mcg:{n:'뮤직 콘코스 지하주차장',a:'Music Concourse Garage, Golden Gate Park, San Francisco, CA 94118',ll:[37.7703,-122.4675]},
+ mtyhotel:{n:'숙소: 몬터레이 메리어트',a:'Monterey Marriott, 350 Calle Principal, Monterey, CA 93940',ll:[36.6000,-121.8947]},
+ lovers:{n:'러버스 포인트 (노을)',a:'Lovers Point Park, Pacific Grove, CA 93950',ll:[36.6262,-121.9160]},
+ castro:{n:'카스트로 거리',a:'Castro St & Market St, San Francisco',ll:[37.7626,-122.435]},
+ cable:{n:'케이블카 하이드 종점',a:'Hyde St & Beach St, San Francisco',ll:[37.8063,-122.4209]},
+ lombard:{n:'롬바드 거리',a:'Lombard St & Hyde St, San Francisco',ll:[37.8021,-122.4187]},
+ ggb:{n:'금문교 북쪽 전망대',a:'Golden Gate Bridge Vista Point, Sausalito, CA',ll:[37.8324,-122.4795]},
+ pier39:{n:'피어 39',a:'Pier 39, San Francisco',ll:[37.8087,-122.4098]},
+ art:{n:'Small Steps Art Studio',a:'6009 Shattuck Ave, Oakland, CA',ll:[37.8462,-122.2649]}
+};
+const D=[
+ {d:'12/22',w:'화',t:'한국 출발',pk:["여권 3개", "ESTA 승인 화면 캡처", "항공 e-티켓", "국제운전면허증 + 국내 운전면허증", "예약자 명의 신용카드", "렌터카 예약확인서·이용 중요사항 PDF 출력본", "호두까기인형 e-티켓 (휴대폰 저장)","라운지 이용 수단 확인 (카드 혜택·멤버십)","정장 한 벌씩 (12/23 호두까기인형)", "삼각대 (가족사진용)","110V 변환 어댑터(돼지코)", "상비약 (해열제, 멀미약, 밴드)", "고은이 기내 간식·놀잇감·얇은 담요", "충전기·보조배터리 (기내 반입)", "겉옷 (도착 아침 10도 안팎)"],pre:1,sum:'집에서 인천공항 제2터미널로. 대한항공은 제2터미널입니다.',r:[],
+  it:[['10:30','집 출발 (명일동)','','공항버스 또는 자가용, 1시간 반 안팎'],['12:00','인천공항 제2터미널 도착','','3층 출국장. 체크인은 출발 3시간 전(13:00)부터'],['12:15','출국장 둘러보기, 환전·로밍 확인','',''],['13:00','대한항공 카운터 체크인, 짐 부치기','','교통약자 우대 출국 대상인지 확인 (만 7세 미만 동반)'],['13:30','우대 출국장으로 출국심사','','1A(C 카운터 근처) 또는 2A(F 카운터 근처)'],['13:45','공항 라운지에서 휴식','','점심 겸 휴식. 고은이 비행 전 낮잠·화장실'],['15:15','탑승구로 이동','','게이트 번호는 당일 대한항공 앱·전광판에서 확인. 제2터미널은 200번대 게이트'],['16:00','KE023 출발','','예약번호 FDCL38. 좌석 46F(아내)·46G·46J(고은). 샌프란시스코 같은 날 09:35 도착','']],
+  care:[['게이트는 출발 당일 배정·변경될 수 있음. 대한항공 앱 알림 켜 두기',1],['만 7세 미만 아이 동반 가족은 교통약자 우대 출국장(패스트트랙) 이용 가능. 카운터에서 확인',0],['ESTA 3명 모두 승인 상태 확인',1],['가족 좌석이 나란히 배정됐는지 확인',1],['보조배터리는 기내 반입만 가능',0]]},
+  {d:'12/22',w:'화',t:'도착',pk:["렌터카 예약확인서 PDF (예약번호 L797EC48247)", "허츠 골드 회원번호, 면허증, 신용카드", "부스터 시트 설치 확인", "달러 소액 (팁용)", "고은이 겉옷"],sum:'오전에 도착해서 이모네로 이동. 첫날은 쉬는 날입니다.',dn:1,wx:'home',r:['sfo','home','ucb','home'],
+  it:[['09:35','SFO 도착 (KE023)','sfo','입국심사·짐 찾기에 1시간 이상 잡기'],['10:45','허츠 렌터카 픽업','sfo','예약 확정. 허츠 예약번호 L797EC48247, 골드 회원번호 25711730. 에어트레인으로 렌터카 센터 이동. 닛산 로그(자동), 부스터 시트. 현지 추가 결제 없음',''],['11:30','이모네로 이동','home','차로 40~50분 안팎'],['13:00','점심, 짧은 낮잠','','고은이 낮잠은 1시간 안쪽으로'],['16:00','UC 버클리 캠퍼스 산책 (컨디션 되면)','ucb','집에서 차로 15분 안팎. 새더 게이트, 시계탑(캄파닐레) 주변'],['18:00','이모네 환영 저녁','home','']],
+  care:[['렌터카 픽업: 허츠 골드 회원번호 25711730. 여권·국내 운전면허증·국제운전면허증·예약자 명의 신용카드 지참',1],['렌터카 부스터 시트를 픽업 때 바로 설치하고 출발',1]]},
+ {d:'12/23',w:'수',t:'쇼핑 · 호두까기인형',pk:["호두까기인형 e-티켓","공연 때 신을 구두 (낮엔 편한 신발)", "정장 (아빠·엄마), 고은이 원피스·구두", "공연 전 먹을 간식 (공연 중엔 못 먹음)", "주차비용 카드"],sum:'점심부터 다운타운에서 넉넉히 쇼핑하고, 저녁에 공연을 봅니다.',wx:'opera',r:['home','union','opera','home'],
+  it:[['오전','집에서 휴식','','시차 적응. 정장 입고 출발 준비'],['11:30','시내로 출발','home','정장 차림, 걷는 동안은 편한 신발. 고은이는 차에서 낮잠'],['12:10','서터-스톡턴 주차장','ssg','시 운영, 유니언스퀘어 한 블록. 시간당 $6, 24시간. 쇼핑까지 4시간 반이면 $27 안팎'],['12:15','점심','union','유니언스퀘어 주변'],['13:15','유니언스퀘어·다운타운 쇼핑','union','백화점·브랜드 매장, 광장 크리스마스 트리와 스케이트장. 3시간 넉넉히','shop'],['16:45','구두로 갈아신고 오페라하우스 쪽으로','opera','차로 10분 안팎'],['16:55','퍼포밍 아츠 주차장','pag','오페라하우스 한 블록. 시 운영, 18시 이후 시간당 $3. 공연 끝까지 $15 안팎. 22시 이후엔 Grove St 쪽 출입구 이용'],['17:15','이른 저녁','','오페라하우스 근처 (헤이스 밸리)'],['18:30','오페라하우스 입장','opera',''],['19:00','호두까기인형','opera','오케스트라 F열 117·119·121, 주문번호 4452892',''],['21:15','귀가','home','차로 30~40분']],
+  care:[['쇼핑한 짐은 차 트렁크에 넣고, 차 안에 보이지 않게',1],['호두까기인형은 정장 차림. 고은이도 원피스 등 갖춰 입기',1],['e-티켓(PDF, 2026-11-19 메일)을 휴대폰에 저장',1],['공연 직전에 화장실 다녀오기',0],['시내 주차 시 차 안에 가방·짐이 보이지 않게 (차량 털이가 잦음)',1]]},
+ {d:'12/24',w:'목',t:'피어 39 · 이브',pk:["편한 신발", "케이블카 결제용 카드 또는 앱", "바람막이", "이모네 크리스마스 선물"],sum:'피어 39, 케이블카, 기라델리 초콜릿, 팰리스 오브 파인아트를 돌고 세 식구끼리 이브 저녁을 먹습니다. 날씨나 컨디션이 안 좋으면 줄여도 됩니다.',fam:1,wx:'pier39',r:['home','pier39','cable','lombard','ghir','palace','home'],
+  it:[['10:00','출발','home','차로 40분 안팎'],['10:40','451 노스포인트 주차장','np451','피어 39와 케이블카 하이드 종점 사이. 앱(SpotHero) 기준 $9 안팎부터, 현장 결제도 가능. 기라델리까지 본 뒤 여기서 출차'],['10:45','피어 39 바다사자, 피셔맨스 워프 산책','pier39','예약 필요 없음. 주차장에서 걸어서 10분'],['12:00','점심','pier39','피셔맨스 워프 주변'],['13:00','케이블카로 언덕 올라가기 (하이드 종점 출발)','cable','파월-하이드 노선. 현장에서 결제'],['13:15','롬바드 거리에서 내려 구경','lombard','구불구불한 꽃길을 걸어 내려왔다가 다시 탑승'],['13:45','케이블카로 내려와 하이드 종점 도착','cable','언덕 너머로 바다가 보이는 구간'],['14:00','기라델리 스퀘어 (초콜릿)','ghir','종점 바로 앞. 핫초코, 초콜릿 선데'],['14:30','주차장으로 걸어가 출차','np451','기라델리에서 걸어서 5분'],['14:45','팰리스 오브 파인아트','palace','차로 10분 안팎. 연못과 돔 앞에서 가족사진, 여유 있게 산책'],['16:30','세 식구 크리스마스 이브 저녁','','시내에서 이른 저녁. 식당은 추후 결정 (이브라 일찍 닫는 곳 많음)'],['18:00','귀가','home','베이브리지, 40분 안팎']],
+  care:[['이브 저녁은 문 닫는 시간이 이른 식당이 많음. 식당 정하면 영업시간 확인',1],['예약 없이 움직이는 날. 상황 보고 일정을 줄이거나 취소해도 손해 없음',0],['이브라 상점이 일찍 닫을 수 있음',0],['피셔맨스 워프 주차 후 차 안에 짐 남기지 않기',1],['케이블카에서는 고은이를 안쪽 좌석에, 손잡이 꼭 잡게',1],['롬바드에서 다시 탈 때 차가 꽉 차 있으면 한두 대 보내야 할 수 있음',0]]},
+ {d:'12/25',w:'금',t:'크리스마스 · 시내 구경',pk:["방풍 겉옷, 모자, 장갑", "스케이트 탈 경우 두꺼운 양말", "간식 (식당·마트 대부분 휴무)", "사진 찍을 휴대폰 충전"],sum:'오전은 이모네에서 보내고 12시에 나가 차이나타운 점심, 페어몬트 진저브레드 하우스, 유니언스퀘어 트리와 아이스링크를 보고 돌아와 크리스마스 저녁. 예약 필요 없음.',dn:1,wx:'pier39',r:['home','chinatown','fairmont','union','home'],
+  it:[['오전','이모네에서 크리스마스 아침','home',''],['12:00','출발','home','베이브리지 경유 45분 안팎'],['12:45','포츠머스 스퀘어 주차장','psq','차이나타운 바로 옆 시 운영 주차장. 시간당 $4, 3시간 반이면 $14 안팎. 제휴 식당 확인 받으면 $5 할인. 여기서부터 걸어서 이동'],['13:00','차이나타운 점심','chinatown','드래곤 게이트에서 그랜트 거리 따라. 크리스마스에도 여는 중식당이 많음'],['14:15','페어몬트 호텔 진저브레드 하우스','fairmont','로비에 있는 2층 높이 과자집. 무료, 예약 필요 없음. 언덕길 걸어서 10~15분'],['15:00','유니언스퀘어 트리 · 아이스링크','union','큰 트리 앞 사진. 스케이트는 현장에 자리 있으면 (1시간 $22, 대여 포함)'],['15:45','웨스틴 세인트프랜시스 슈가 캐슬','stfran','광장 바로 앞 호텔 로비. 설탕으로 만든 성, 무료'],['16:15','주차장으로 걸어가 귀가 출발','psq','유니언스퀘어에서 걸어서 10분, 힘들면 택시'],['18:00','이모네 크리스마스 저녁','home','']],
+  care:[['예약 없이 움직이는 날. 날씨나 컨디션 보고 줄여도 됨',0],['크리스마스라 식당·마트 대부분 쉼. 차이나타운도 가게마다 다르니 문 연 곳으로',1],['페어몬트 가는 길은 경사가 심함. 고은이가 힘들어하면 택시',0],['아이스링크는 시작 시간이 1시간 30분 간격. 줄이 길면 구경만',0],['주차장 나올 때 차 안에 짐 남기지 않기',1],['포츠머스 주차장이 크리스마스에 닫았거나 차 있으면 서터-스톡턴 주차장 (시간당 $6, 24시간 운영)',0],['23일 다운타운과 겹치는 곳이 있지만, 이날은 장식 구경 위주',0]]},
+ {d:'12/26',w:'토',t:'카스트로 · 미술관 · 금문교 노을',pk:["방풍 겉옷, 모자, 장갑", "차에 둘 담요", "사진 찍을 휴대폰 충전"],sum:'카스트로 거리를 걷고 점심 후 서쪽 끝 리전 오브 아너 미술관을 본 뒤, 베이커 비치에서 금문교 노을을 보고 돌아와 이모네 저녁.',dn:1,wx:'baker',r:['home','castro','legion','baker','home'],
+  it:[['11:15','출발','home','베이브리지 경유 45분 안팎'],['11:55','카스트로/18번가 공영주차장','castrolot','457 Castro St. 시간당 $2.25, 최대 2시간. 산책과 점심을 2시간 안에'],['12:00','카스트로 거리 산책','castro','무지개 횡단보도, 카스트로 극장'],['12:45','점심','castro','카스트로 주변'],['14:00','리전 오브 아너 미술관','legion','토 9:30~17:15. 미술관 앞 주차 무료. 입구 앞 「생각하는 사람」, 금문교가 보이는 전망'],['16:15','베이커 비치 (남쪽 주차장)','baker','미술관에서 차로 10분. 주차 무료. 모래사장 너머로 금문교가 정면에 보이는 곳'],['16:59','해 지는 시간','baker','해가 지고 20~30분 동안 하늘색이 가장 예쁨'],['17:20','귀가 출발','home',''],['18:30','이모네 저녁','home','']],
+  care:[['리전 오브 아너는 매주 월요일 휴관, 토요일은 엶. 표는 현장이나 온라인 구매',0],['미술관 안에서는 작품 만지지 않기, 고은이 손 잡고',0],['파도가 갑자기 밀려올 수 있음. 고은이는 물가에서 손 잡기',1],['베이커 비치 북쪽 끝은 옷을 벗고 있는 사람들이 있는 구역. 주차장 가까운 남쪽에 있기',1],['해 지면 바로 추워짐. 겉옷, 모자, 담요',1],['안개가 끼면 노을이 안 보일 수 있음. 그날 날씨 보고 결정',0]]},
+ {d:'12/27',w:'일',t:'증기기관차 · 미술',pk:["기차표용 현금·카드", "미술 클래스용 여벌옷이나 앞치마", "간식·물", "우산 (비 예보 시)"],out:1,sum:'오전 틸든 공원 미니 증기기관차, 오후 미술 클래스(확정되면), 저녁은 이모네 가족과 외식.',wx:'tilden',r:['home','tilden','art','home'],
+  it:[['10:30','출발','home','차로 약 10분'],['11:00','레드우드 밸리 증기기관차','tilden','현장 구매만. 1회 $4, 5회권 $16'],['12:30','틸든 공원 산책, 점심','tilden',''],['14:00','고은이 미술 클래스','art','후보. 일정·보호자 동반 여부 문의. 안 되면 집에서 휴식'],['16:00','귀가, 휴식','home',''],['17:30','이모네 가족과 외식','','식당은 추후 결정']],
+  care:[['외식 식당 정해지면 예약 (연말 일요일 저녁)',0],['크리스마스 야간 행사(윈터페스트)는 12/20에 끝남. 이 날은 일반 운행',0],['기차는 주말에만 운행, 겨울엔 해 질 때까지. 비 오면 운행이 바뀔 수 있음',1],['비가 오면 26일(토) 자유일과 날짜 바꾸기',0],['틸든 공원 South Park Drive는 3월까지 통행 금지. Grizzly Peak Blvd로 진입',1],['주차장이 빨리 차니 일찍 가기',0],['미술 클래스 문의 (아이만 맡기는 방식인지 확인)',1]]},
+ {d:'12/28',w:'월',t:'몬터레이 · 1박',pk:["고래 투어 모바일 티켓 (GetYourGuide 앱)", "아쿠아리움 티켓", "호텔 확약번호 확인 (메일)", "1박 짐 (갈아입을 옷, 세면도구, 고은이 잠옷)", "멀미약 (승선 30분 전)", "방수·방풍 겉옷, 모자, 장갑", "고은이 여벌옷", "선크림"],sum:'오전 고래 투어, 오후 아쿠아리움을 여유 있게 보고, 퍼시픽 그로브 바닷가에서 노을을 본 뒤 몬터레이에서 하룻밤 묵습니다.',wx:'aqua',r:['home','whale','grotto','aqua','mtyhotel','lovers','mtyhotel'],
+  it:[['07:00','출발','home','내륙 고속도로(101번)로 2시간~2시간 반. 1박 짐 챙기기'],['09:30','고래 투어 체크인','whale','Chris\' Fishing and Whale Watching, 48 Fisherman\'s Wharf. 10:00 출항, 3시간. 티켓은 GetYourGuide 앱 (아내 계정). 12/28 10:00로 변경 완료. 주차는 201 Washington St',''],['12:30','올드 피셔맨스 그로토 점심','grotto','고래 투어 부두 바로 옆. 빵 그릇에 담긴 클램차우더. 대안: 크랩 하우스(같은 부두), 피시 호퍼(아쿠아리움 옆, 어린이 메뉴)'],['13:15','아쿠아리움 쪽으로 이동·주차','aqua','차로 5분. 주변 주차장 이용'],['13:30','몬터레이 베이 아쿠아리움','aqua','3시간 가까이 여유 있게. 표는 온라인으로만 판매'],['16:15','몬터레이 메리어트 체크인','mtyhotel','확약번호 93621493. 16시부터 체크인. 2 더블베드·베이 전망. 주차 1일 $42',''],['16:40','러버스 포인트에서 노을','lovers','숙소에서 차로 10분. 해 지는 시간 오후 5시 전후'],['17:30','저녁','mtyhotel','캐너리 로우 또는 숙소 근처 피셔맨스 워프. 식당은 추후 결정'],['19:00','숙소에서 휴식','mtyhotel','']],
+  care:[['고래 투어 무료 취소는 12/27 10:00(현지)까지, 이후 환불 불가',0],['호텔 무료 취소는 12/25 23:59(현지)까지',0],['고래 투어는 3세 미만 탑승 불가라 고은이는 가능. 구명조끼는 배에서 제공',0],['멀미약은 승선 30분 전. 크래커와 물 챙기기',1],['배 위와 해변은 바람이 차가움: 방풍 겉옷, 모자, 장갑',1],['아쿠아리움 온라인 예매 필수',1],['호텔 주차는 발레·외부 모두 1일 $42 (세금 별도). 체크인 때 여행지 요금 별도 부과',0],['캐너리 로우는 연말에 붐빔. 저녁은 일찍',0]]},
+ {d:'12/29',w:'화',t:'골든게이트 공원',pk:["숙소 체크아웃 (1박 짐 챙기기)","토모 스시 예약 확인","디영 파라오전 티켓 (예매 완료, 11:00)", "캘리포니아 과학관 티켓", "간식·물"],fam:1,sum:'몬터레이에서 출발해 디영 파라오전과 캘리포니아 과학관을 보고, 저녁은 데일리시티 토모 스시.',wx:'calacad',r:['mtyhotel','deyoung','calacad','tomo','home'],
+  it:[['08:15','체크아웃 후 출발','mtyhotel','101번 → 280번, 2시간~2시간 반. 아침은 숙소 근처에서 간단히'],['10:40','뮤직 콘코스 지하주차장','mcg','두 박물관 사이 지하. 6시간 넘으면 하루 최대 $35. 공원 안 도로변 무료 주차도 있지만 자리 찾기 어려움'],['11:00','디영 뮤지엄 \u2018파라오의 보물\u2019전','deyoung','예매 완료. 11:00 시간 지정 입장, 성인 2명 (고은이 무료). 티켓 QR은 메일 링크나 PDF. 상설전·다른 특별전도 같은 표로 관람',''],['12:30','점심','','두 박물관 모두 카페 있음'],['13:30','캘리포니아 과학관','calacad','수족관, 열대우림 돔. 이 날은 18시까지 운영'],['16:30','데일리시티로 이동','','차로 15분 안팎'],['17:00','토모 스시 저녁','tomo','데일리시티. 저녁 17시부터, 예약 가능, 무료 주차'],['18:30','귀가','home','40분 안팎']],
+  care:[['디영 티켓은 11:00 시간 지정, 환불·교환 불가. 늦지 않게 8시 15분에는 출발',1],['토모 스시는 평일 15~17시 브레이크 타임. 17시 오픈에 맞춰 도착',0],['과학관은 연말 성수기 요금: 성인 $55, 어린이(3~12세) $45',0],['과학관 플라네타리움은 7세 미만에게 맞지 않을 수 있다고 안내됨. 건너뛰기',0]]},
+ {d:'12/30',w:'수',t:'뮤어우즈 · 디스커버리 뮤지엄',pk:["뮤어우즈 주차 예약 확인서 (미리 저장, 현장 신호 없음)","디스커버리 뮤지엄 입장권","젖어도 되는 신발","겉옷","간식·물","대한항공 온라인 체크인","저녁에 짐 싸기"],sum:'레드우드 숲, 소살리토 점심, 금문교 아래 어린이 박물관. 저녁엔 짐 정리와 마지막 저녁.',dn:1,wx:'muir',r:['home','muir','sausal','badm','home'],
+  it:[['09:00','출발','home','리치먼드-샌라파엘 다리 경유, 약 1시간'],['10:00','뮤어우즈 레드우드 숲','muir','평지 산책로 1시간 정도. 주차 예약 시간에 맞추기'],['12:00','소살리토 점심, 바닷가 산책','sausal','하우스보트, 요트 항구'],['13:30','베이 에어리어 디스커버리 뮤지엄','badm','0~8세 체험 박물관. 그림 그리기, 얼음 없는 스케이트. 16시 폐관'],['16:00','금문교 북쪽 전망대 들렀다 귀가','ggb','박물관 바로 옆. 1시간 안팎'],['17:15','짐 정리','home','1인당 수하물 2개'],['18:00','이모네 마지막 저녁','home','']],
+  care:[['뮤어우즈 주차 예약 필수 (현장 판매 없음, 휴일 매진 잦음)',1],['뮤어우즈는 휴대폰이 안 터짐. 주차 예약 확인서를 미리 저장',1],['디스커버리 뮤지엄 입장권은 미리 예약 필수. 12/30 운영 여부·가격 확인',1],['뮤어우즈 입장료는 16세 이상 1인 $15 (고은이 무료)',0],['숲 안은 그늘져 춥고 길이 젖어 있을 수 있음',0],['대한항공 온라인 체크인',1],['렌터카 반납은 12/31 10:00까지, SFO 렌터카 센터',0]]},
+ {d:'12/31',w:'목',t:'출국',pk:["여권 3개", "렌터카 반납 (부스터 시트 포함)", "차 안 두고 내린 물건 확인", "기내 간식", "액체류 100ml 이하 정리"],sum:'아침 일찍 공항으로.',wx:'sfo',r:['home','sfo'],
+  it:[['07:45','이모네 출발','home','주유 후 출발 (연료 포함 패키지면 생략)'],['08:30','허츠 렌터카 반납','sfo','예약번호 L797EC48247. 반납 예약 시간 10:00 전. 에어트레인으로 국제선 터미널 이동',''],['09:00','국제선 체크인','sfo','출발 2시간 45분 전'],['11:45','KE024 출발','sfo','예약번호 FDCL38. 좌석 45A(아내)·45B·45C(고은). 1/1 17:40 인천 도착','']],
+  care:[['연말 아침 공항 혼잡. 30분 여유 더 두기',1],['렌터카 반납 때 차 안 두고 내린 물건, 부스터 시트 반납 확인',0],['액체류·보조배터리 기내 규정 확인',0]]}
+];
+const CHK=['ESTA 승인 확인 (3명)','가족 좌석 나란히 배정 확인','디영 파라오전 티켓 예매 완료 (12/29 11:00)','디스커버리 뮤지엄 12/30 입장권 예약','캘리포니아 과학관 티켓','고래 투어 예약 완료 (12/28 10:00)','몬터레이 아쿠아리움 온라인 예매','뮤어우즈 주차 예약 (gomuirwoods.com)','12/27 이모네 외식 식당 정하기','12/29 토모 스시 저녁 예약','몬터레이 메리어트 예약 완료 (12/28 1박)','미술 클래스 문의 (Small Steps)','렌터카 예약확인서·이용 중요사항 PDF 출력 (12/10 확정 메일 첨부)','멀미약, 방풍 겉옷, 우산'];
+const HOL=[['캘리포니아 과학관','운영','11~17시','12/26~30 18시까지'],['몬터레이 아쿠아리움','운영','휴관',''],['몬터레이 고래 투어','운항','운항 없음','업체별 확인'],['틸든 증기기관차','운행 없음','운행 없음','주말만 운행'],['디영 뮤지엄','확인 필요','확인 필요','']];
+const GEN=[['고은이는 차에서 카시트·부스터 필수 (캘리포니아: 8세 미만이면서 키 145cm 미만)',1],['12월 샌프란시스코 평년 낮 14°C, 밤 8°C 안팎. 비가 잦아 모자 달린 겉옷 필수',0],['이모네 저녁: 22·25·26·30일 (4회), 24·29일은 세 식구 저녁, 27일은 이모네와 외식. 바뀌면 낮 일정 재배치',0],['샌프란시스코 시내에 주차할 땐 차 안을 비워두기',1],['몬터레이는 편도 2시간 반 운전, 28일은 몬터레이에서 1박. 전날 일찍 재우기',0],['렌터카: 허츠 예약번호 L797EC48247 (확정, 결제 완료, 현지 추가 결제 없음). 닛산 로그, 12/22 10:00 SFO 픽업 → 12/31 10:00 SFO 반납. 보험·연료 1탱크·추가 운전자 포함 패키지',0],['렌터카 변경·취소는 여행과지도에서만. 픽업 48시간 전까지 무료, 이후 $60, 노쇼 $130',0]];
+const SFN={n:'샌프란시스코',hi:14,lo:8,r:'비 오는 날이 잦은 달'},BKN={n:'버클리·켄싱턴',hi:14,lo:6,r:'하루 비 올 확률 약 35%'};
+const WX={home:BKN,tilden:BKN,opera:SFN,calacad:SFN,pier39:SFN,baker:SFN,muir:{n:'샌프란시스코 (참고)',hi:14,lo:8,r:'뮤어우즈 숲 안은 그늘져 더 쌀쌀함'},sfo:{n:'샌프란시스코 공항',hi:13,lo:7,r:'비 오는 날이 잦은 달'},aqua:{n:'몬터레이',hi:15,lo:6,r:'바다 위는 더 춥고 바람이 셈'}};
+
+const LST={shop:{t:'🛍️ 갈 만한 곳',g:[
+ ['아이와 함께',[['🎮','Nintendo San Francisco','331 Powell St','미국 두 번째 닌텐도 공식 매장. 웨스틴 세인트프랜시스 건물 1~2층, 이곳 전용 상품이 많음'],['🧸','Pop Mart Union Square','','라부부 등 피규어·인형']]],
+ ['백화점',[['🏬','Macy\'s Union Square','170 O\'Farrell St','광장 바로 남쪽. 폐점 계획을 접고 계속 영업 중. 연말 쇼윈도 구경'],['🏬','Neiman Marcus San Francisco','150 Stockton St','명품 백화점. 모회사 재정 문제가 있어 영업 여부 확인']]],
+ ['브랜드 매장',[['🍎','Apple Union Square','300 Post St','광장 북쪽'],['👟','Nike San Francisco','278 Post St',''],['👕','Uniqlo Union Square','111 Powell St',''],['👗','Zara Union Square','Post St','4층짜리 새 매장, 2026년 개장 예정이라 열었는지 확인']]],
+ ['닫은 곳 (헛걸음 주의)',[['🚫','Westfield San Francisco Centre','865 Market St','2026년 1월 폐쇄'],['🚫','Nordstrom · Bloomingdale\'s · Saks','','모두 철수'],['🚫','Disney Store Union Square','','철수. 가장 가까운 디즈니 스토어는 리버모어 San Francisco Premium Outlets (이모네에서 차로 40분 안팎)']]]
+]}};
+const drop=L=>{const n=L.g.reduce((a,[,v])=>a+v.filter(r=>r[0]!=='🚫').length,0);return `<details class="drop"><summary>${L.t} <span>${n}곳</span></summary>${L.g.map(([h,v])=>`<div class="dh">${h}</div>`+v.map(([e,nm,ad,d])=>`<div class="dr${e==='🚫'?' off':''}">${e==='🚫'?`<span class="dn">${e} ${nm}</span>`:`<a href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(nm+(ad?', '+ad:'')+', San Francisco')}" target="_blank" rel="noopener">${e} ${nm}</a>`}${d?`<div class="dd">${d}</div>`:''}</div>`).join('')).join('')}</details>`};
+const $=id=>document.getElementById(id);
+const gm=k=>'https://www.google.com/maps/search/?api=1&query='+encodeURIComponent(P[k].a);
+const gd=k=>'https://www.google.com/maps/dir/?api=1&travelmode=driving&destination='+encodeURIComponent(P[k].a);
+let cur=0;try{const s=+localStorage.getItem('sf-day');if(s>=0&&s<D.length)cur=s}catch(e){}
+const hm=location.hash.match(/^#day-(\d+)$/);if(hm&&+hm[1]>=1&&+hm[1]<=D.length)cur=+hm[1]-1;
+
+/* D-day */
+const now=new Date(),t0=new Date(now.getFullYear(),now.getMonth(),now.getDate()),dep=new Date(2026,11,22),ret=new Date(2026,11,31);
+const dd=Math.round((dep-t0)/864e5);
+if(dd>0){$('dday').textContent='D-'+dd}else if(t0<=ret){$('dday').textContent=(1-dd)+'일차';$('ddl').textContent='여행 중';const i=Math.min(D.length-1,1-dd);if(!hm)cur=i}else{$('dday').textContent='끝';$('ddl').textContent='다녀왔습니다'}
+
+$('tabs').innerHTML=D.map((x,i)=>`<button class="tab" data-i="${i}" aria-label="${x.d} ${x.t}"><span class="tw">${x.pre?'출국':x.w}</span><b>${+x.d.split('/')[1]}</b><span class="te">${['🧳','✈️','🩰','🦭','🎄','🌅','🚂','🐋','🏛️','🧸','🛫'][i]}</span><em class="ti" id="ti${i}" hidden></em>${x.dn?'<i title="이모네 저녁"></i>':''}</button>`).join('');
+const WI=[['☀️','맑음'],['🌤️','구름 조금'],['☁️','흐림'],['🌦️','가끔 비'],['🌧️','비'],['💨','바람']];
+const DE=['🧳','✈️','🩰','🦭','🎄','🌅','🚂','🐋','🏛️','🧸','🛫'];
+let wsel={};try{wsel=JSON.parse(localStorage.getItem('sf-wx')||'{}')}catch(e){}
+const tabIcons=()=>D.forEach((x,i)=>{const e=$('ti'+i);if(e)e.textContent=wsel[i]!=null?WI[wsel[i]][0]:''});tabIcons();
+
+/* map */
+const GEO={"land":{"type":"FeatureCollection","features":[{"type":"Feature","properties":{},"geometry":{"type":"MultiPolygon","coordinates":[[[[-121.9294,36.45],[-121.9315,36.463],[-121.938,36.4683],[-121.9463,36.4919],[-121.9425,36.4967],[-121.9432,36.5028],[-121.9442,36.5057],[-121.9423,36.5119],[-121.9496,36.5142],[-121.9569,36.5176],[-121.9554,36.5227],[-121.9482,36.5237],[-121.9401,36.5228],[-121.9275,36.5239],[-121.9283,36.5314],[-121.9299,36.5378],[-121.9331,36.5385],[-121.9356,36.5442],[-121.9313,36.5472],[-121.9325,36.5551],[-121.9346,36.5612],[-121.9403,36.5585],[-121.9428,36.5631],[-121.9465,36.5648],[-121.9509,36.5629],[-121.9539,36.5596],[-121.9701,36.5689],[-121.978,36.5748],[-121.9811,36.5837],[-121.9672,36.5852],[-121.9666,36.5921],[-121.9599,36.6115],[-121.9564,36.6141],[-121.9503,36.6099],[-121.9425,36.6264],[-121.9415,36.6344],[-121.9377,36.6392],[-121.9295,36.638],[-121.9212,36.6336],[-121.9205,36.6289],[-121.9131,36.6244],[-121.9022,36.6208],[-121.8874,36.602],[-121.8788,36.6026],[-121.87,36.6072],[-121.8539,36.6196],[-121.8379,36.6356],[-121.8271,36.6562],[-121.8143,36.6832],[-121.8099,36.7188],[-121.8054,36.7377],[-121.7924,36.7309],[-121.7637,36.7221],[-121.7613,36.7303],[-121.7702,36.7391],[-121.7751,36.7375],[-121.7837,36.738],[-121.7902,36.7418],[-121.7949,36.7464],[-121.8032,36.7505],[-121.7982,36.7799],[-121.7898,36.8062],[-121.8042,36.836],[-121.8599,36.9275],[-121.8871,36.9549],[-121.9056,36.9691],[-121.9372,36.9783],[-121.9528,36.971],[-121.9636,36.9595],[-121.9742,36.9552],[-122.0067,36.9624],[-122.0212,36.9627],[-122.0252,36.9597],[-122.0241,36.9561],[-122.0252,36.951],[-122.0348,36.9532],[-122.0468,36.9482],[-122.0609,36.9488],[-122.0809,36.9515],[-122.106,36.9558],[-122.1208,36.9633],[-122.135,36.9657],[-122.1422,36.9753],[-122.1536,36.9771],[-122.1776,36.9951],[-122.2079,37.0193],[-122.2221,37.0243],[-122.2279,37.0401],[-122.2538,37.0591],[-122.281,37.0966],[-122.2977,37.1112],[-122.3084,37.1167],[-122.3187,37.1156],[-122.3277,37.1128],[-122.3393,37.1186],[-122.3379,37.1349],[-122.3595,37.1505],[-122.361,37.1624],[-122.3694,37.174],[-122.3834,37.1823],[-122.3961,37.1819],[-122.4045,37.1945],[-122.4079,37.2161],[-122.4107,37.2269],[-122.4165,37.2339],[-122.4184,37.2523],[-122.4102,37.2688],[-122.4003,37.3597],[-122.4087,37.3642],[-122.4116,37.3749],[-122.4292,37.4073],[-122.4444,37.4375],[-122.4492,37.4767],[-122.4632,37.4966],[-122.4793,37.5028],[-122.4861,37.5026],[-122.4942,37.5008],[-122.4953,37.4954],[-122.4993,37.4931],[-122.5011,37.5013],[-122.512,37.51],[-122.5205,37.5314],[-122.5148,37.5609],[-122.52,37.5741],[-122.519,37.5897],[-122.5224,37.5932],[-122.5175,37.5945],[-122.5131,37.5978],[-122.5076,37.5977],[-122.5032,37.6015],[-122.4959,37.6274],[-122.4947,37.6652],[-122.5019,37.7035],[-122.5085,37.7249],[-122.5136,37.7523],[-122.5152,37.7811],[-122.5059,37.7865],[-122.4977,37.7871],[-122.4859,37.7908],[-122.4764,37.8107],[-122.4634,37.8053],[-122.4188,37.8111],[-122.4086,37.8104],[-122.3982,37.8035],[-122.3879,37.791],[-122.3871,37.7787],[-122.3815,37.7736],[-122.3829,37.7638],[-122.3792,37.756],[-122.3665,37.7398],[-122.3545,37.73],[-122.3625,37.7149],[-122.3763,37.7166],[-122.3795,37.7075],[-122.3925,37.7103],[-122.388,37.6772],[-122.3802,37.6767],[-122.381,37.6669],[-122.3749,37.6552],[-122.3814,37.6474],[-122.3844,37.6367],[-122.3837,37.6315],[-122.3637,37.6273],[-122.3541,37.6135],[-122.3593,37.6085],[-122.3712,37.6129],[-122.3741,37.6042],[-122.3623,37.5997],[-122.3585,37.5928],[-122.3304,37.5894],[-122.3168,37.5898],[-122.3158,37.5839],[-122.2991,37.5769],[-122.2579,37.5715],[-122.251,37.5681],[-122.2453,37.5532],[-122.2396,37.5469],[-122.2103,37.5399],[-122.1993,37.535],[-122.1989,37.5268],[-122.2073,37.5175],[-122.193,37.5154],[-122.1831,37.5076],[-122.1713,37.5036],[-122.1587,37.5034],[-122.1479,37.4966],[-122.1341,37.4978],[-122.1227,37.4849],[-122.1119,37.4675],[-122.1002,37.4551],[-122.0809,37.4487],[-122.0589,37.4474],[-122.0386,37.4514],[-122.0321,37.4634],[-122.0408,37.4679],[-122.0483,37.4687],[-122.0522,37.4714],[-122.0519,37.4774],[-122.0505,37.4843],[-122.0517,37.4892],[-122.0578,37.4975],[-122.0624,37.5017],[-122.0691,37.5036],[-122.0933,37.5036],[-122.109,37.518],[-122.1166,37.5426],[-122.1463,37.579],[-122.1522,37.6161],[-122.1628,37.6644],[-122.1852,37.6908],[-122.1919,37.7003],[-122.2067,37.7107],[-122.2144,37.6991],[-122.2518,37.7228],[-122.2623,37.743],[-122.2489,37.7483],[-122.2125,37.7435],[-122.2173,37.7585],[-122.2219,37.7597],[-122.2263,37.7554],[-122.2393,37.7553],[-122.2716,37.7628],[-122.2835,37.7633],[-122.2999,37.7722],[-122.2974,37.7798],[-122.3076,37.7809],[-122.3099,37.7762],[-122.3315,37.7824],[-122.3286,37.7965],[-122.3247,37.8011],[-122.325,37.8038],[-122.3284,37.8045],[-122.3391,37.8034],[-122.3407,37.8071],[-122.3347,37.8116],[-122.3224,37.8109],[-122.3166,37.8171],[-122.3284,37.821],[-122.3197,37.8251],[-122.3014,37.8262],[-122.2955,37.8313],[-122.3039,37.8629],[-122.316,37.8609],[-122.3177,37.8679],[-122.3083,37.8703],[-122.3139,37.8858],[-122.3288,37.9081],[-122.3478,37.9064],[-122.3648,37.9037],[-122.3911,37.9077],[-122.3876,37.9202],[-122.3963,37.928],[-122.4102,37.9319],[-122.4213,37.9483],[-122.4297,37.9643],[-122.4138,37.9621],[-122.3977,37.9561],[-122.395,37.9703],[-122.3688,37.9803],[-122.3596,37.9876],[-122.37,38.0036],[-122.3663,38.0123],[-122.3463,38.006],[-122.336,38.0038],[-122.3225,38.0052],[-122.3168,38.0101],[-122.299,38.0112],[-122.277,38.025],[-122.2756,38.0391],[-122.2497,38.0554],[-122.227,38.0584],[-122.2036,38.0534],[-122.1862,38.048],[-122.1686,38.028],[-122.1479,38.0236],[-122.1244,38.0292],[-122.0818,38.0479],[-122.0533,38.0531],[-122.004,38.0561],[-121.939,38.0445],[-121.888,38.0411],[-121.8781,38.0343],[-121.8371,38.0231],[-121.7791,38.0155],[-121.7511,38.0194],[-121.723,38.0111],[-121.7021,38.0092],[-121.69,38.0091],[-121.6814,38.0175],[-121.6948,38.0247],[-121.7105,38.0221],[-121.7231,38.0256],[-121.7206,38.0321],[-121.7049,38.0352],[-121.6949,38.0434],[-121.6855,38.0447],[-121.6815,38.0483],[-121.6784,38.057],[-121.6763,38.0671],[-121.6756,38.0755],[-121.6711,38.0839],[-121.6606,38.0869],[-121.65,38.0866],[-121.65,36.45],[-121.9294,36.45]]],[[[-121.65,38.0938],[-121.6586,38.0976],[-121.6649,38.0992],[-121.6803,38.0927],[-121.6861,38.0827],[-121.6886,38.0751],[-121.6893,38.0616],[-121.6993,38.0508],[-121.7421,38.0294],[-121.7675,38.0304],[-121.7787,38.036],[-121.7852,38.0434],[-121.7842,38.0521],[-121.7798,38.0614],[-121.7692,38.0687],[-121.7364,38.0788],[-121.7167,38.0928],[-121.709,38.1],[-121.65,38.1],[-121.65,38.0938]]],[[[-121.747,38.0877],[-121.8031,38.0629],[-121.824,38.0688],[-121.8461,38.0725],[-121.8618,38.0705],[-121.8673,38.0646],[-121.8825,38.0569],[-121.8982,38.0532],[-121.9167,38.0527],[-121.9288,38.0584],[-121.921,38.0624],[-121.9161,38.067],[-121.9083,38.0788],[-121.955,38.0792],[-121.9713,38.0749],[-121.9895,38.0825],[-122.015,38.0985],[-122.0114,38.1],[-121.7318,38.1],[-121.747,38.0877]]],[[[-122.076,38.1],[-122.1211,38.0599],[-122.1266,38.0503],[-122.1303,38.0421],[-122.1585,38.0434],[-122.1659,38.0545],[-122.1843,38.0648],[-122.1896,38.0614],[-122.1951,38.0618],[-122.2049,38.0652],[-122.2236,38.0657],[-122.2452,38.0721],[-122.2609,38.0694],[-122.2715,38.0745],[-122.2936,38.1],[-122.076,38.1]]],[[[-122.4825,38.0769],[-122.4941,38.05],[-122.5027,38.0319],[-122.5057,38.0231],[-122.5061,38.0172],[-122.4697,38.0054],[-122.4542,37.9978],[-122.4453,37.9851],[-122.4512,37.9801],[-122.4692,37.9827],[-122.4744,37.9761],[-122.4925,37.9698],[-122.4936,37.9586],[-122.4837,37.9486],[-122.4803,37.9418],[-122.4917,37.9355],[-122.5036,37.9405],[-122.5042,37.9349],[-122.5034,37.9248],[-122.4762,37.916],[-122.4726,37.9112],[-122.4743,37.9052],[-122.4601,37.8954],[-122.449,37.8936],[-122.4388,37.8821],[-122.448,37.8737],[-122.4595,37.8711],[-122.459,37.8625],[-122.4695,37.867],[-122.4733,37.8744],[-122.4723,37.8799],[-122.4761,37.8868],[-122.4901,37.8939],[-122.499,37.8936],[-122.4947,37.8775],[-122.4993,37.8725],[-122.4893,37.8641],[-122.4781,37.8597],[-122.4798,37.8531],[-122.4765,37.8435],[-122.4704,37.8318],[-122.4776,37.8251],[-122.4878,37.8253],[-122.5026,37.8205],[-122.5118,37.8245],[-122.5226,37.822],[-122.5284,37.8164],[-122.538,37.8279],[-122.5479,37.8346],[-122.5737,37.8559],[-122.5883,37.8608],[-122.6013,37.8732],[-122.6207,37.8775],[-122.6452,37.8988],[-122.6724,37.9066],[-122.686,37.904],[-122.6967,37.8993],[-122.7004,37.8921],[-122.7132,37.9003],[-122.7277,37.903],[-122.7342,37.9201],[-122.7486,37.9326],[-122.75,37.933],[-122.75,38.1],[-122.4866,38.1],[-122.4825,38.0769]]]]}},{"type":"Feature","properties":{},"geometry":{"type":"MultiPolygon","coordinates":[[[[-122.3617,37.8134],[-122.3597,37.8095],[-122.3635,37.8072],[-122.3698,37.8095],[-122.372,37.8165],[-122.3762,37.8218],[-122.3792,37.8292],[-122.3728,37.8328],[-122.3677,37.8315],[-122.3628,37.8205],[-122.3691,37.8166],[-122.3667,37.8124],[-122.3617,37.8134]]],[[[-122.4179,37.8631],[-122.4192,37.8539],[-122.4285,37.8544],[-122.4364,37.8527],[-122.4433,37.8559],[-122.4441,37.8641],[-122.4416,37.8685],[-122.4369,37.8681],[-122.4346,37.8711],[-122.4252,37.8714],[-122.4179,37.8631]]]]}}]},"roads":{"type":"FeatureCollection","features":[{"type":"Feature","properties":{"type":"Secondary Highway","name":"1"},"geometry":{"type":"LineString","coordinates":[[-121.8899,36.5732],[-121.9124,36.5245],[-121.9159,36.4759],[-121.9078,36.45]]}},{"type":"Feature","properties":{"type":"Major Highway","name":"101"},"geometry":{"type":"MultiLineString","coordinates":[[[-121.8464,37.3425],[-121.8134,37.306],[-121.7909,37.2678],[-121.678,37.1792],[-121.65,37.1479]],[[-121.65,36.8063],[-121.6658,36.7972],[-121.6676,36.7798],[-121.6589,36.7555],[-121.6571,36.7242],[-121.6624,36.7051],[-121.6606,36.6912],[-121.65,36.6806]]]}},{"type":"Feature","properties":{"type":"Secondary Highway","name":"1"},"geometry":{"type":"LineString","coordinates":[[-122.75,37.9945],[-122.7217,37.9572],[-122.6678,37.9381],[-122.6418,37.919],[-122.6105,37.8895],[-122.5828,37.8739],[-122.5602,37.8721],[-122.522,37.8843]]}},{"type":"Feature","properties":{"type":"Major Highway","name":"680"},"geometry":{"type":"LineString","coordinates":[[-121.9263,37.7002],[-121.9194,37.6776],[-121.8846,37.629],[-121.876,37.5856],[-121.8812,37.5717],[-121.9037,37.5578],[-121.9176,37.5404],[-121.9281,37.5074]]}},{"type":"Feature","properties":{"type":"Major Highway","name":"880"},"geometry":{"type":"LineString","coordinates":[[-121.9281,37.5074],[-121.9194,37.4762],[-121.8777,37.4397],[-121.8621,37.365],[-121.8464,37.3425]]}},{"type":"Feature","properties":{"type":"Major Highway","name":"101"},"geometry":{"type":"LineString","coordinates":[[-122.5567,38.0857],[-122.5671,38.1]]}},{"type":"Feature","properties":{"type":"Secondary Highway","name":"37"},"geometry":{"type":"LineString","coordinates":[[-122.5463,38.077],[-122.5248,38.1]]}},{"type":"Feature","properties":{"type":"Major Highway","name":"80"},"geometry":{"type":"LineString","coordinates":[[-122.2302,38.1],[-122.2268,38.0684]]}},{"type":"Feature","properties":{"type":"Major Highway","name":"80"},"geometry":{"type":"LineString","coordinates":[[-122.2268,38.0684],[-122.225,38.0597]]}},{"type":"Feature","properties":{"type":"Major Highway","name":"101"},"geometry":{"type":"LineString","coordinates":[[-122.5068,37.8654],[-122.5254,37.8878],[-122.5324,37.8999],[-122.5272,37.9537],[-122.5463,37.9763],[-122.5584,38.0041],[-122.5567,38.0197],[-122.5411,38.0475],[-122.5411,38.0632],[-122.5567,38.0875]]}},{"type":"Feature","properties":{"type":"Major Highway","name":"80"},"geometry":{"type":"LineString","coordinates":[[-122.225,38.0597],[-122.2233,38.0545],[-122.2389,38.018],[-122.2528,37.9954],[-122.2997,37.9555],[-122.3049,37.9416],[-122.3035,37.9316]]}},{"type":"Feature","properties":{"type":"Major Highway","name":"101"},"geometry":{"type":"LineString","coordinates":[[-122.4074,37.7679],[-122.4126,37.7818],[-122.4195,37.7888],[-122.4716,37.8027],[-122.4838,37.8252]]}},{"type":"Feature","properties":{"type":"Major Highway","name":"580"},"geometry":{"type":"LineString","coordinates":[[-121.9263,37.7002],[-121.9645,37.695],[-122.0045,37.7019],[-122.0531,37.6898],[-122.0722,37.6933]]}},{"type":"Feature","properties":{"type":"Major Highway","name":"580"},"geometry":{"type":"LineString","coordinates":[[-122.0722,37.6933],[-122.093,37.695],[-122.1278,37.7193],[-122.1417,37.7436],[-122.1486,37.7679],[-122.1642,37.7784],[-122.2215,37.8044],[-122.265,37.8304],[-122.2719,37.827],[-122.2945,37.8322]]}},{"type":"Feature","properties":{"type":"Major Highway","name":"580"},"geometry":{"type":"LineString","coordinates":[[-121.65,37.7221],[-121.711,37.7141],[-121.7405,37.7019],[-121.9263,37.7002]]}},{"type":"Feature","properties":{"type":"Major Highway","name":"280"},"geometry":{"type":"LineString","coordinates":[[-121.942,37.3147],[-121.8464,37.3425]]}},{"type":"Feature","properties":{"type":"Major Highway","name":"280"},"geometry":{"type":"LineString","coordinates":[[-121.942,37.3147],[-121.9767,37.3164],[-122.0236,37.3355],[-122.0809,37.3338],[-122.1017,37.3546],[-122.1156,37.3581],[-122.1972,37.4119]]}},{"type":"Feature","properties":{"type":"Major Highway","name":"280"},"geometry":{"type":"LineString","coordinates":[[-122.1972,37.4119],[-122.2736,37.4501],[-122.2841,37.4606],[-122.2997,37.4918],[-122.3101,37.497],[-122.3501,37.5127],[-122.3778,37.5561],[-122.4265,37.6047],[-122.4247,37.6203],[-122.4647,37.6689],[-122.4699,37.6933],[-122.4664,37.7002],[-122.449,37.7141],[-122.4195,37.7245],[-122.4091,37.7384],[-122.4056,37.7523],[-122.4074,37.7679]]}},{"type":"Feature","properties":{"type":"Major Highway","name":"1"},"geometry":{"type":"LineString","coordinates":[[-122.0166,36.983],[-121.9159,36.9882],[-121.8812,36.9847],[-121.8569,36.976],[-121.8395,36.9622],[-121.7839,36.8979],[-121.77,36.8684],[-121.7683,36.8076],[-121.7613,36.7677],[-121.7648,36.7486],[-121.7874,36.7069],[-121.8065,36.6461],[-121.8169,36.6235],[-121.8464,36.5923],[-121.8794,36.5766],[-121.8864,36.5662]]}},{"type":"Feature","properties":{"type":"Major Highway","name":"80"},"geometry":{"type":"LineString","coordinates":[[-122.4074,37.7679],[-122.3883,37.7853],[-122.3605,37.8079],[-122.3327,37.82],[-122.2945,37.8322]]}},{"type":"Feature","properties":{"type":"Secondary Highway","name":"84"},"geometry":{"type":"LineString","coordinates":[[-122.0184,37.5717],[-122.0878,37.5161],[-122.1938,37.4085]]}},{"type":"Feature","properties":{"type":"Major Highway","name":"680"},"geometry":{"type":"LineString","coordinates":[[-121.9263,37.7002],[-122.0479,37.8756],[-122.0514,37.9034]]}},{"type":"Feature","properties":{"type":"Major Highway","name":"780"},"geometry":{"type":"LineString","coordinates":[[-122.0664,37.9972],[-122.1382,37.9989],[-122.2181,38.0388]]}},{"type":"Feature","properties":{"type":"Secondary Highway","name":"24"},"geometry":{"type":"LineString","coordinates":[[-122.2615,37.8339],[-122.2146,37.8565],[-122.1712,37.8843],[-122.0548,37.9016]]}},{"type":"Feature","properties":{"type":"Major Highway","name":"580"},"geometry":{"type":"LineString","coordinates":[[-122.5428,37.9729],[-122.4647,37.9416],[-122.39,37.9416],[-122.3084,37.9329]]}},{"type":"Feature","properties":{"type":"Major Highway","name":"92"},"geometry":{"type":"LineString","coordinates":[[-122.0652,37.6742],[-122.1208,37.6377],[-122.2181,37.6064],[-122.2841,37.5491],[-122.3414,37.5161]]}},{"type":"Feature","properties":{"type":"Major Highway","name":"85"},"geometry":{"type":"LineString","coordinates":[[-122.0601,37.3321],[-122.0149,37.2869],[-121.9819,37.2296],[-121.8846,37.247],[-121.77,37.247]]}},{"type":"Feature","properties":{"type":"Major Highway","name":"880"},"geometry":{"type":"LineString","coordinates":[[-122.0705,37.6898],[-122.0652,37.6655],[-122.0479,37.6134],[-122.0062,37.5561],[-121.9333,37.5074]]}},{"type":"Feature","properties":{"type":"Secondary Highway","name":"1"},"geometry":{"type":"LineString","coordinates":[[-122.4664,37.6759],[-122.4803,37.6464],[-122.4751,37.6064],[-122.4994,37.5717],[-122.5029,37.5335],[-122.4907,37.5196],[-122.4508,37.5092],[-122.4386,37.5005],[-122.4126,37.4345],[-122.3848,37.3859],[-122.3796,37.3164],[-122.3969,37.2383],[-122.3883,37.207],[-122.3466,37.181],[-122.3049,37.1289],[-122.2441,37.0855],[-122.2059,37.042],[-122.1538,37.0004],[-122.0652,36.9674],[-122.0427,36.9726],[-122.0166,36.9934]]}},{"type":"Feature","properties":{"type":"Major Highway","name":"17"},"geometry":{"type":"LineString","coordinates":[[-121.9763,37.2255],[-121.9871,37.2105],[-121.994,37.1896],[-121.9906,37.1653],[-121.9732,37.1202],[-121.9767,37.0802],[-122.0062,37.0525],[-122.027,37.0212],[-122.0184,37.0021],[-122.0166,36.983]]}},{"type":"Feature","properties":{"type":"Major Highway","name":"17"},"geometry":{"type":"LineString","coordinates":[[-121.942,37.3147],[-121.9385,37.2782],[-121.9763,37.2255]]}},{"type":"Feature","properties":{"type":"Major Highway","name":"85"},"geometry":{"type":"LineString","coordinates":[[-122.0548,37.4102],[-122.0635,37.3355],[-122.0601,37.3321]]}},{"type":"Feature","properties":{"type":"Major Highway","name":"237"},"geometry":{"type":"LineString","coordinates":[[-121.8846,37.4432],[-121.9732,37.4345],[-122.0548,37.4102]]}},{"type":"Feature","properties":{"type":"Major Highway","name":"80"},"geometry":{"type":"LineString","coordinates":[[-122.3035,37.9316],[-122.3032,37.9294],[-122.2823,37.9016],[-122.2771,37.8791],[-122.2771,37.8548],[-122.2841,37.8357],[-122.2945,37.8322]]}},{"type":"Feature","properties":{"type":"Major Highway","name":"680"},"geometry":{"type":"LineString","coordinates":[[-122.0514,37.9034],[-122.0635,37.9972],[-122.0664,37.9972]]}},{"type":"Feature","properties":{"type":"Major Highway","name":"101"},"geometry":{"type":"LineString","coordinates":[[-122.4838,37.8252],[-122.4907,37.8461],[-122.5068,37.8654]]}},{"type":"Feature","properties":{"type":"Road","name":"183"},"geometry":{"type":"LineString","coordinates":[[-121.6542,36.6778],[-121.6946,36.6928],[-121.732,36.7301],[-121.7424,36.7556],[-121.7648,36.7705]]}},{"type":"Feature","properties":{"type":"Road","name":"92"},"geometry":{"type":"LineString","coordinates":[[-122.4331,37.4672],[-122.4212,37.4702],[-122.3853,37.4926],[-122.3554,37.5001],[-122.3449,37.5121],[-122.3375,37.5061]]}},{"type":"Feature","properties":{"type":"Secondary Highway","name":null},"geometry":{"type":"LineString","coordinates":[[-122.2283,37.8484],[-122.2418,37.8589],[-122.2971,37.8499]]}},{"type":"Feature","properties":{"type":"Secondary Highway","name":"129"},"geometry":{"type":"LineString","coordinates":[[-121.7723,36.8946],[-121.7454,36.9125],[-121.6991,36.9245],[-121.6751,36.914],[-121.6572,36.9155],[-121.65,36.9083]]}},{"type":"Feature","properties":{"type":"Secondary Highway","name":"35"},"geometry":{"type":"LineString","coordinates":[[-122.2627,37.3865],[-122.2612,37.376],[-122.2463,37.367],[-122.2463,37.3581],[-122.2178,37.3401],[-122.2044,37.3252],[-122.167,37.3087]]}},{"type":"Feature","properties":{"type":"Secondary Highway","name":"35"},"geometry":{"type":"LineString","coordinates":[[-122.167,37.3087],[-122.164,37.2953],[-122.1521,37.2893],[-122.1491,37.2758],[-122.1162,37.2549],[-122.0893,37.2235],[-122.0773,37.2235],[-122.0654,37.2101],[-122.0534,37.2116],[-122.0295,37.1891],[-122.025,37.1667],[-122.0145,37.1652],[-121.9831,37.1443]]}},{"type":"Feature","properties":{"type":"Secondary Highway","name":"84"},"geometry":{"type":"LineString","coordinates":[[-122.2418,37.4358],[-122.2657,37.4253],[-122.2687,37.4194],[-122.2552,37.4074],[-122.2552,37.394],[-122.2627,37.3865]]}},{"type":"Feature","properties":{"type":"Secondary Highway","name":"9"},"geometry":{"type":"LineString","coordinates":[[-122.028,36.9843],[-122.0384,37.0037],[-122.0609,37.0142],[-122.0579,37.0262],[-122.0713,37.0411],[-122.0728,37.0531],[-122.0833,37.0695],[-122.0818,37.0785],[-122.0967,37.0979],[-122.1192,37.1159],[-122.1222,37.1308],[-122.1341,37.1488],[-122.1356,37.1697],[-122.1446,37.1936],[-122.1416,37.2086],[-122.1551,37.2116],[-122.1416,37.2444],[-122.1207,37.2579]]}},{"type":"Feature","properties":{"type":"Secondary Highway","name":"156"},"geometry":{"type":"LineString","coordinates":[[-121.7454,36.766],[-121.6662,36.79]]}},{"type":"Feature","properties":{"type":"Secondary Highway","name":"4"},"geometry":{"type":"LineString","coordinates":[[-121.6946,37.9038],[-121.65,37.9038]]}},{"type":"Feature","properties":{"type":"Secondary Highway","name":"68"},"geometry":{"type":"LineString","coordinates":[[-121.8665,36.5956],[-121.8546,36.5836],[-121.8261,36.5806],[-121.8187,36.5732],[-121.7798,36.5672],[-121.7499,36.5702],[-121.7125,36.5836],[-121.7006,36.5956]]}},{"type":"Feature","properties":{"type":"Secondary Highway","name":"1"},"geometry":{"type":"LineString","coordinates":[[-122.4705,37.7124],[-122.4735,37.7199],[-122.4765,37.7662],[-122.472,37.7857]]}},{"type":"Feature","properties":{"type":"Secondary Highway","name":"4"},"geometry":{"type":"LineString","coordinates":[[-121.7409,37.9621],[-121.7305,37.9127],[-121.7185,37.9053],[-121.6946,37.9053]]}},{"type":"Feature","properties":{"type":"Secondary Highway","name":"29"},"geometry":{"type":"LineString","coordinates":[[-122.2313,38.0772],[-122.2537,38.0966],[-122.2538,38.1]]}},{"type":"Feature","properties":{"type":"Secondary Highway","name":"68"},"geometry":{"type":"LineString","coordinates":[[-121.6662,36.636],[-121.6542,36.6703]]}},{"type":"Feature","properties":{"type":"Major Highway","name":"4"},"geometry":{"type":"LineString","coordinates":[[-121.7589,37.992],[-121.7424,37.971],[-121.7409,37.9621]]}},{"type":"Feature","properties":{"type":"Major Highway","name":"242"},"geometry":{"type":"LineString","coordinates":[[-122.0519,37.9591],[-122.0414,37.9815],[-122.0355,38.0054]]}},{"type":"Feature","properties":{"type":"Major Highway","name":"87"},"geometry":{"type":"LineString","coordinates":[[-121.8575,37.2549],[-121.859,37.2669],[-121.874,37.3013],[-121.8874,37.3147],[-121.8964,37.3386],[-121.9278,37.3745]]}},{"type":"Feature","properties":{"type":"Major Highway","name":"1"},"geometry":{"type":"LineString","coordinates":[[-122.472,37.7857],[-122.4675,37.8036]]}},{"type":"Feature","properties":{"type":"Major Highway","name":"13"},"geometry":{"type":"LineString","coordinates":[[-122.1775,37.7842],[-122.185,37.7991],[-122.1984,37.8126],[-122.2283,37.8484]]}},{"type":"Feature","properties":{"type":"Major Highway","name":"156"},"geometry":{"type":"LineString","coordinates":[[-121.7678,36.7481],[-121.7454,36.766]]}},{"type":"Feature","properties":{"type":"Major Highway","name":"4"},"geometry":{"type":"LineString","coordinates":[[-122.0713,37.9935],[-122.028,38.0084],[-121.9966,38.0144],[-121.9697,38.0249],[-121.9487,38.0204],[-121.9009,38.0204],[-121.8172,37.998],[-121.7962,37.998],[-121.7604,37.992],[-121.7529,38.0054]]}},{"type":"Feature","properties":{"type":"Major Highway","name":"68"},"geometry":{"type":"LineString","coordinates":[[-121.7006,36.5956],[-121.6841,36.6225],[-121.6662,36.636]]}},{"type":"Feature","properties":{"type":"Major Highway","name":"680"},"geometry":{"type":"LineString","coordinates":[[-122.1281,38.0473],[-122.1296,38.0652],[-122.1072,38.0906],[-122.1037,38.1]]}},{"type":"Feature","properties":{"type":"Major Highway","name":"780"},"geometry":{"type":"LineString","coordinates":[[-122.2298,38.0921],[-122.1999,38.0847],[-122.1805,38.0682],[-122.1506,38.0607],[-122.1431,38.0518],[-122.1281,38.0488]]}},{"type":"Feature","properties":{"type":"Major Highway","name":"980"},"geometry":{"type":"LineString","coordinates":[[-122.2776,37.8006],[-122.2672,37.8245]]}},{"type":"Feature","properties":{"type":"Major Highway","name":"160"},"geometry":{"type":"LineString","coordinates":[[-121.7529,38.0054],[-121.7499,38.0204]]}},{"type":"Feature","properties":{"type":"Major Highway","name":"680"},"geometry":{"type":"LineString","coordinates":[[-122.1147,38.0279],[-122.1281,38.0473]]}},{"type":"Feature","properties":{"type":"Major Highway","name":"680"},"geometry":{"type":"LineString","coordinates":[[-122.0683,37.995],[-122.0938,38.0189],[-122.1147,38.0279]]}}]},"urban":{"type":"FeatureCollection","features":[{"type":"Feature","properties":{},"geometry":{"type":"Polygon","coordinates":[[[-122.2694,38.0028],[-122.2583,38.0027],[-122.2613,37.9937],[-122.2766,37.979],[-122.2845,37.9591],[-122.3038,37.9472],[-122.3139,37.9361],[-122.3079,37.9282],[-122.2806,37.9138],[-122.2694,37.9027],[-122.2694,37.8806],[-122.2595,37.8785],[-122.2356,37.8817],[-122.2251,37.8806],[-122.2209,37.8471],[-122.2028,37.8028],[-122.1981,37.802],[-122.1848,37.8039],[-122.1806,37.8027],[-122.1806,37.7917],[-122.1625,37.7928],[-122.1584,37.7916],[-122.1584,37.7805],[-122.148,37.7738],[-122.1394,37.7646],[-122.1347,37.7496],[-122.1361,37.725],[-122.1105,37.7306],[-122.084,37.7273],[-122.0586,37.7174],[-122.0362,37.7027],[-122.0493,37.6454],[-122.0473,37.625],[-122.0251,37.5916],[-122.0155,37.588],[-121.991,37.5849],[-121.9806,37.5805],[-121.9742,37.5734],[-121.9584,37.5473],[-121.925,37.525],[-121.914,37.4695],[-121.9028,37.4533],[-121.8584,37.4139],[-121.8362,37.3806],[-121.8097,37.3645],[-121.8028,37.3583],[-121.8021,37.3536],[-121.804,37.3403],[-121.8028,37.3362],[-121.7917,37.3362],[-121.7928,37.3179],[-121.7917,37.3139],[-121.7806,37.3139],[-121.7818,37.2958],[-121.7806,37.2917],[-121.7695,37.2917],[-121.7695,37.2806],[-121.7584,37.2806],[-121.7695,37.2583],[-121.7878,37.2692],[-121.7917,37.2695],[-121.7947,37.247],[-121.7751,37.2283],[-121.7806,37.2139],[-121.8251,37.2139],[-121.8341,37.209],[-121.8486,37.1951],[-121.8584,37.1917],[-121.8689,37.1923],[-121.8918,37.2028],[-121.914,37.2028],[-121.9195,37.2117],[-121.9251,37.2139],[-122.0028,37.2139],[-122.008,37.2233],[-122.014,37.225],[-122.0251,37.225],[-122.0362,37.2473],[-122.054,37.2461],[-122.0585,37.2473],[-122.0646,37.2558],[-122.0807,37.2917],[-122.1029,37.3028],[-122.1017,37.3204],[-122.1029,37.325],[-122.1076,37.3286],[-122.1251,37.3361],[-122.1445,37.361],[-122.1507,37.3796],[-122.1584,37.3854],[-122.1889,37.3954],[-122.2029,37.4138],[-122.2132,37.4183],[-122.2417,37.4181],[-122.2584,37.4249],[-122.2649,37.4319],[-122.2806,37.4583],[-122.2917,37.4583],[-122.2917,37.4694],[-122.3028,37.4694],[-122.3028,37.4805],[-122.314,37.4805],[-122.314,37.4916],[-122.3251,37.4916],[-122.3251,37.5027],[-122.3362,37.5027],[-122.3362,37.5138],[-122.3472,37.5138],[-122.3472,37.525],[-122.3553,37.5288],[-122.3731,37.532],[-122.3806,37.536],[-122.3917,37.5583],[-122.4024,37.5624],[-122.4253,37.5651],[-122.4362,37.5694],[-122.4362,37.5805],[-122.4988,37.6174],[-122.4959,37.6274],[-122.4947,37.6652],[-122.5019,37.7035],[-122.5085,37.7249],[-122.5136,37.7523],[-122.5152,37.7811],[-122.5059,37.7865],[-122.4977,37.7871],[-122.4859,37.7908],[-122.4764,37.8107],[-122.4634,37.8053],[-122.4188,37.8111],[-122.4086,37.8104],[-122.3982,37.8035],[-122.3879,37.791],[-122.3871,37.7787],[-122.3825,37.7745],[-122.3829,37.7638],[-122.3792,37.756],[-122.3665,37.7398],[-122.3545,37.73],[-122.3625,37.7149],[-122.3763,37.7166],[-122.3795,37.7075],[-122.3925,37.7103],[-122.388,37.6772],[-122.3802,37.6767],[-122.381,37.6669],[-122.3749,37.6552],[-122.3814,37.6474],[-122.3844,37.6367],[-122.3837,37.6315],[-122.3637,37.6273],[-122.3541,37.6135],[-122.3593,37.6085],[-122.3712,37.6129],[-122.3741,37.6042],[-122.3623,37.5997],[-122.3585,37.5928],[-122.3304,37.5894],[-122.3216,37.5897],[-122.3161,37.5857],[-122.3158,37.5839],[-122.2991,37.5769],[-122.2579,37.5715],[-122.251,37.5681],[-122.2453,37.5532],[-122.2396,37.5469],[-122.2103,37.5399],[-122.1993,37.535],[-122.1989,37.5268],[-122.2073,37.5175],[-122.193,37.5154],[-122.1831,37.5076],[-122.1713,37.5036],[-122.1587,37.5034],[-122.1479,37.4966],[-122.1341,37.4978],[-122.1227,37.4849],[-122.1119,37.4675],[-122.1002,37.4551],[-122.0809,37.4487],[-122.0589,37.4474],[-122.0386,37.4514],[-122.0321,37.4634],[-122.0408,37.4679],[-122.0483,37.4687],[-122.0522,37.4714],[-122.0505,37.4843],[-122.0517,37.4892],[-122.0578,37.4975],[-122.0624,37.5017],[-122.0691,37.5036],[-122.0933,37.5036],[-122.109,37.518],[-122.1166,37.5426],[-122.1463,37.579],[-122.1522,37.6161],[-122.1628,37.6644],[-122.1919,37.7003],[-122.2067,37.7107],[-122.2144,37.6991],[-122.2518,37.7228],[-122.2623,37.743],[-122.2489,37.7483],[-122.2125,37.7435],[-122.2173,37.7585],[-122.2219,37.7597],[-122.2263,37.7554],[-122.2393,37.7553],[-122.2716,37.7628],[-122.2835,37.7633],[-122.2999,37.7722],[-122.2974,37.7798],[-122.3076,37.7809],[-122.3099,37.7762],[-122.3315,37.7824],[-122.3286,37.7965],[-122.3247,37.8011],[-122.325,37.8038],[-122.3391,37.8034],[-122.3407,37.8071],[-122.3347,37.8116],[-122.3224,37.8109],[-122.3166,37.8171],[-122.3284,37.821],[-122.3197,37.8251],[-122.3014,37.8262],[-122.2955,37.8313],[-122.3039,37.8629],[-122.316,37.8609],[-122.3177,37.8679],[-122.3083,37.8703],[-122.3139,37.8858],[-122.3288,37.9081],[-122.3648,37.9037],[-122.3911,37.9077],[-122.3876,37.9202],[-122.3963,37.928],[-122.4102,37.9319],[-122.4213,37.9483],[-122.4297,37.9643],[-122.4138,37.9621],[-122.3977,37.9561],[-122.395,37.9703],[-122.3688,37.9803],[-122.3596,37.9876],[-122.37,38.0036],[-122.3663,38.0123],[-122.336,38.0038],[-122.3225,38.0052],[-122.3168,38.0101],[-122.299,38.0112],[-122.277,38.025],[-122.2756,38.0388],[-122.2741,38.04],[-122.2497,38.0554],[-122.2259,38.0582],[-122.2355,38.0542],[-122.271,38.0088],[-122.2694,38.0028]]]}},{"type":"Feature","properties":{},"geometry":{"type":"Polygon","coordinates":[[[-122.1865,38.094],[-122.1806,38.0805],[-122.1649,38.0827],[-122.1176,38.0629],[-122.1211,38.0599],[-122.1303,38.0421],[-122.1585,38.0434],[-122.1659,38.0545],[-122.1843,38.0648],[-122.1896,38.0614],[-122.2049,38.0652],[-122.2236,38.0657],[-122.2452,38.0721],[-122.2609,38.0694],[-122.2715,38.0745],[-122.2936,38.1],[-122.1938,38.1],[-122.1865,38.094]]]}},{"type":"Feature","properties":{},"geometry":{"type":"Polygon","coordinates":[[[-122.1686,38.028],[-122.1479,38.0236],[-122.1244,38.0292],[-122.0818,38.0479],[-122.0671,38.0417],[-122.0298,37.9907],[-122.0188,37.9841],[-121.9805,37.9693],[-121.9472,37.9472],[-121.9553,37.929],[-121.968,37.9262],[-121.9841,37.9282],[-122.0028,37.9249],[-122.0104,37.9181],[-122.0191,37.8993],[-122.0251,37.8916],[-122.0354,37.8871],[-122.0596,37.8842],[-122.0695,37.8805],[-122.083,37.862],[-122.0917,37.8583],[-122.106,37.8595],[-122.1312,37.8707],[-122.1473,37.8693],[-122.1526,37.8622],[-122.1608,37.8761],[-122.1695,37.8805],[-122.1685,37.9017],[-122.1543,37.9097],[-122.1366,37.9143],[-122.1251,37.9249],[-122.1317,37.9587],[-122.1362,37.9693],[-122.1432,37.9753],[-122.163,37.9855],[-122.1695,37.9915],[-122.1736,38.0038],[-122.1752,38.0262],[-122.1796,38.0342],[-122.1851,38.0369],[-122.1985,38.0349],[-122.2028,38.036],[-122.2143,38.0532],[-122.2248,38.0559],[-122.2259,38.0582],[-122.1862,38.048],[-122.1686,38.028]]]}},{"type":"Feature","properties":{},"geometry":{"type":"Polygon","coordinates":[[[-122.5117,37.9145],[-122.525,37.8916],[-122.5359,37.8953],[-122.5694,37.936],[-122.5806,37.936],[-122.5822,37.9433],[-122.5796,37.9617],[-122.5806,37.9693],[-122.6029,37.9804],[-122.5991,37.9943],[-122.5695,38.0361],[-122.5756,38.0605],[-122.6078,38.0893],[-122.6105,38.1],[-122.5724,38.1],[-122.5603,38.0891],[-122.5528,38.0635],[-122.5583,38.0361],[-122.5484,38.0265],[-122.5027,38.0138],[-122.5043,37.9431],[-122.5117,37.9145]]]}},{"type":"Feature","properties":{},"geometry":{"type":"Polygon","coordinates":[[[-121.8781,38.0343],[-121.8371,38.0231],[-121.7791,38.0155],[-121.7729,38.0163],[-121.7695,38.0139],[-121.7636,38.0047],[-121.7584,38.0028],[-121.7311,37.9998],[-121.7231,37.9936],[-121.6927,37.9492],[-121.6918,37.936],[-121.7044,37.9292],[-121.7142,37.9196],[-121.7266,37.9126],[-121.7473,37.9138],[-121.7552,37.9264],[-121.7475,37.9487],[-121.7474,37.9693],[-121.7552,37.9684],[-121.773,37.9706],[-121.7806,37.9693],[-121.7918,37.9471],[-121.797,37.9485],[-121.8078,37.9557],[-121.8324,37.9621],[-121.8474,37.9693],[-121.8585,37.9804],[-121.9563,37.9902],[-121.9806,38.0027],[-121.9872,38.0106],[-122.0074,38.023],[-122.014,38.0249],[-122.0084,38.0432],[-121.9663,38.0313],[-121.9473,38.0361],[-121.9476,38.0461],[-121.888,38.0411],[-121.8781,38.0343]]]}},{"type":"Feature","properties":{},"geometry":{"type":"Polygon","coordinates":[[[-121.8934,38.0591],[-121.8889,38.0594],[-121.8877,38.0557],[-121.8982,38.0532],[-121.9167,38.0527],[-121.9288,38.0584],[-121.921,38.0624],[-121.9121,38.071],[-121.8917,38.0694],[-121.8934,38.0591]]]}},{"type":"Feature","properties":{},"geometry":{"type":"Polygon","coordinates":[[[-121.9776,37.8],[-121.9462,37.8041],[-121.925,37.8028],[-121.926,37.7904],[-121.9362,37.771],[-121.9361,37.7583],[-121.9305,37.7457],[-121.9214,37.7366],[-121.9086,37.7301],[-121.8874,37.7227],[-121.8807,37.7139],[-121.8267,37.7298],[-121.8028,37.725],[-121.7917,37.7028],[-121.7829,37.7058],[-121.7679,37.7204],[-121.7584,37.725],[-121.7437,37.7256],[-121.714,37.7139],[-121.714,37.6694],[-121.7222,37.663],[-121.7638,37.658],[-121.7806,37.6583],[-121.7856,37.6487],[-121.7917,37.6472],[-121.818,37.6459],[-121.8252,37.6472],[-121.8299,37.6574],[-121.8362,37.6583],[-121.8465,37.6566],[-121.8941,37.6381],[-121.9076,37.6396],[-121.9251,37.6472],[-121.93,37.6567],[-121.9444,37.661],[-121.9584,37.6805],[-121.9807,37.6916],[-121.9823,37.6985],[-121.9799,37.7174],[-121.9807,37.7249],[-121.9849,37.7283],[-121.9987,37.7331],[-122.0029,37.736],[-122.0018,37.7542],[-122.0029,37.7582],[-122.014,37.7583],[-122.0129,37.7765],[-122.014,37.7805],[-122.0251,37.7805],[-122.0306,37.8103],[-122.0295,37.8248],[-122.0251,37.8361],[-122.0097,37.8393],[-122.0001,37.8272],[-121.9917,37.8028],[-121.9776,37.8]]]}},{"type":"Feature","properties":{},"geometry":{"type":"Polygon","coordinates":[[[-121.6585,37.0917],[-121.6776,37.0997],[-121.7007,37.1344],[-121.7141,37.1473],[-121.7076,37.156],[-121.6594,37.1752],[-121.6532,37.1754],[-121.65,37.1744],[-121.65,37.1065],[-121.6584,37.1029],[-121.6585,37.0917]]]}},{"type":"Feature","properties":{},"geometry":{"type":"Polygon","coordinates":[[[-121.9497,36.9783],[-121.9468,36.9738],[-121.9528,36.971],[-121.9636,36.9595],[-121.9742,36.9552],[-122.0067,36.9624],[-122.0212,36.9627],[-122.0252,36.9597],[-122.0241,36.9561],[-122.0252,36.951],[-122.0348,36.9532],[-122.0468,36.9482],[-122.0811,36.9515],[-122.0828,36.9688],[-122.0751,36.9857],[-122.0613,36.9899],[-122.0274,36.9862],[-122.014,36.9918],[-122.014,37.0028],[-121.9963,37.0017],[-121.9784,36.9968],[-121.9623,36.9889],[-121.9497,36.9783]]]}},{"type":"Feature","properties":{},"geometry":{"type":"Polygon","coordinates":[[[-121.7906,36.8912],[-121.8272,36.9066],[-121.8362,36.9473],[-121.8247,36.9539],[-121.8107,36.9577],[-121.7807,36.9585],[-121.7649,36.9545],[-121.7362,36.9362],[-121.7519,36.9011],[-121.7906,36.8912]]]}},{"type":"Feature","properties":{},"geometry":{"type":"Polygon","coordinates":[[[-121.6617,36.6274],[-121.7029,36.6474],[-121.7029,36.6584],[-121.7141,36.6585],[-121.7141,36.6696],[-121.7251,36.6696],[-121.7251,36.6807],[-121.7474,36.6918],[-121.7447,36.7022],[-121.7364,36.7114],[-121.714,36.7251],[-121.709,36.7346],[-121.7029,36.7363],[-121.6585,36.7363],[-121.6558,36.7308],[-121.65,36.7261],[-121.65,36.6252],[-121.6617,36.6274]]]}},{"type":"Feature","properties":{},"geometry":{"type":"Polygon","coordinates":[[[-121.8255,36.5974],[-121.8239,36.5897],[-121.8898,36.5728],[-121.9205,36.5768],[-121.9445,36.6029],[-121.9489,36.6132],[-121.9425,36.6264],[-121.9415,36.6344],[-121.9377,36.6392],[-121.9295,36.638],[-121.9212,36.6336],[-121.9205,36.6289],[-121.9131,36.6244],[-121.9022,36.6208],[-121.8874,36.602],[-121.8788,36.6026],[-121.87,36.6072],[-121.8539,36.6196],[-121.8379,36.6356],[-121.8147,36.6824],[-121.8029,36.6742],[-121.7968,36.663],[-121.7973,36.6443],[-121.8255,36.5974]]]}}]}};
+const REG=[['샌프란시스코',37.762,-122.445,0],['버클리',37.872,-122.27,0],['오클랜드',37.805,-122.235,0],['실리콘밸리',37.37,-122.03,0],['몬터레이',36.585,-121.86,0],['태평양',37.25,-122.6,1],['샌프란시스코만',37.62,-122.26,1],['몬터레이만',36.8,-121.95,1]];
+const M=L.map('map',{dragging:!L.Browser.mobile,tap:false,zoomControl:true,attributionControl:false,minZoom:8,maxZoom:13,zoomSnap:0.25,maxBounds:[[36.3,-123.1],[38.3,-121.4]]});
+M.zoomControl.setPosition('bottomright');
+L.geoJSON(GEO.land,{style:{color:'#d6d2c8',weight:.6,fillColor:'#f2efe9',fillOpacity:1},interactive:false}).addTo(M);
+L.geoJSON(GEO.urban,{style:{stroke:false,fillColor:'#e8e4db',fillOpacity:1},interactive:false}).addTo(M);
+L.geoJSON(GEO.roads,{style:f=>({color:'#e6b33c',weight:f.properties.type==='Major Highway'?4:2.5,opacity:1}),interactive:false}).addTo(M);
+L.geoJSON(GEO.roads,{style:f=>({color:'#fde293',weight:f.properties.type==='Major Highway'?2.4:1.4,opacity:1}),interactive:false}).addTo(M);
+REG.forEach(([n,la,lo,sea])=>L.marker([la,lo],{interactive:false,icon:L.divIcon({className:'',html:`<div class="rl${sea?' sea':''}">${n}</div>`,iconSize:[0,0]})}).addTo(M));
+const RT={"12/28몬터레이 · 1박":[[37.90909,-122.27954],[37.91816,-122.2937],[37.90082,-122.31121],[37.82529,-122.29119],[37.80503,-122.30364],[37.78361,-122.24071],[37.71401,-122.17171],[37.67194,-122.11157],[37.53824,-122.01659],[37.48171,-121.93551],[37.36358,-121.90322],[37.35656,-121.869],[37.29723,-121.81131],[37.25806,-121.79746],[37.18667,-121.68779],[37.13819,-121.63839],[37.09752,-121.60441],[37.00337,-121.55678],[36.9254,-121.54728],[36.88044,-121.56304],[36.86214,-121.5797],[36.86345,-121.61762],[36.85535,-121.63262],[36.82047,-121.63094],[36.78932,-121.66954],[36.76788,-121.74519],[36.7527,-121.76609],[36.69171,-121.80794],[36.64682,-121.81607],[36.60411,-121.8623],[36.60371,-121.89379],[36.6038,-121.89381],[36.61793,-121.90199],[36.60001,-121.8947],[36.62637,-121.91675],[36.60001,-121.8947]],"12/29골든게이트 공원":[[36.60001,-121.8947],[36.59528,-121.86801],[36.6466,-121.81592],[36.69158,-121.80758],[36.7527,-121.76578],[36.81801,-121.786],[36.83097,-121.77104],[36.89486,-121.77434],[36.9216,-121.79204],[36.94183,-121.83955],[36.971,-121.87434],[36.98997,-122.02071],[37.02536,-122.02657],[37.06352,-122.00304],[37.08202,-121.97663],[37.12339,-121.97275],[37.17607,-121.99604],[37.20446,-121.99182],[37.2563,-121.95372],[37.27762,-122.00833],[37.33303,-122.05466],[37.33466,-122.07942],[37.36844,-122.13996],[37.38757,-122.15479],[37.44294,-122.25278],[37.44595,-122.27213],[37.4584,-122.28947],[37.4924,-122.3008],[37.51796,-122.35233],[37.66167,-122.46506],[37.77101,-122.46814],[37.77024,-122.46647],[37.7021,-122.47075],[37.72836,-122.44325],[37.73514,-122.40837],[37.77463,-122.40601],[37.81312,-122.36168],[37.82809,-122.29438],[37.90098,-122.31047],[37.91809,-122.29384],[37.90909,-122.27954]],"12/24피어 39 · 이브":[[37.90909,-122.27954],[37.91455,-122.28182],[37.91931,-122.28657],[37.91816,-122.2937],[37.91119,-122.30863],[37.90222,-122.3034],[37.90082,-122.31121],[37.89338,-122.30759],[37.88718,-122.30929],[37.87843,-122.30748],[37.83766,-122.29664],[37.83204,-122.29397],[37.82817,-122.29537],[37.8253,-122.30565],[37.81808,-122.35383],[37.81344,-122.36179],[37.78512,-122.39296],[37.78668,-122.39605],[37.79062,-122.39341],[37.7931,-122.39641],[37.79632,-122.39689],[37.79677,-122.39534],[37.80444,-122.4022],[37.80836,-122.40986],[37.80759,-122.42078],[37.80648,-122.42053],[37.80293,-122.41982],[37.80273,-122.42147],[37.80178,-122.42127],[37.80214,-122.41864],[37.80501,-122.41855],[37.80457,-122.42187],[37.80626,-122.42295],[37.80623,-122.42386],[37.80436,-122.42348],[37.80312,-122.43746],[37.80115,-122.44127],[37.8004,-122.44709],[37.80336,-122.45092],[37.80406,-122.44975],[37.80347,-122.45065],[37.80159,-122.4484],[37.80271,-122.4496],[37.80406,-122.44975],[37.80502,-122.44797],[37.80559,-122.444],[37.78809,-122.44046],[37.79286,-122.40279],[37.79098,-122.40241],[37.79128,-122.39945],[37.7854,-122.39211],[37.8124,-122.36261],[37.81778,-122.35353],[37.82489,-122.30603],[37.82761,-122.29494],[37.83175,-122.2937],[37.8378,-122.29639],[37.87869,-122.30731],[37.88708,-122.30901],[37.89314,-122.30736],[37.90098,-122.31047],[37.90224,-122.30328],[37.91124,-122.3085],[37.91809,-122.29384],[37.91931,-122.28657],[37.91455,-122.28182],[37.90909,-122.27954]],"12/25크리스마스 · 시내 구경":[[37.90909,-122.27954],[37.91455,-122.28182],[37.91931,-122.28657],[37.91816,-122.2937],[37.91119,-122.30863],[37.90222,-122.3034],[37.90082,-122.31121],[37.89351,-122.30762],[37.88629,-122.30925],[37.83778,-122.29668],[37.83223,-122.29401],[37.82844,-122.29504],[37.8253,-122.30565],[37.81802,-122.35398],[37.81344,-122.36179],[37.78547,-122.39183],[37.78515,-122.39402],[37.78637,-122.39587],[37.7886,-122.39436],[37.79241,-122.39861],[37.7913,-122.40736],[37.79038,-122.40712],[37.79055,-122.40579],[37.79246,-122.40595],[37.79233,-122.41077],[37.79204,-122.40924],[37.78829,-122.40843],[37.7885,-122.40679],[37.78748,-122.40741],[37.79017,-122.40876],[37.79133,-122.39961],[37.78549,-122.39259],[37.78565,-122.39146],[37.8124,-122.36261],[37.81808,-122.35279],[37.82489,-122.30603],[37.82798,-122.29448],[37.832,-122.29376],[37.8378,-122.29639],[37.88539,-122.3088],[37.89301,-122.30735],[37.90098,-122.31047],[37.90224,-122.30328],[37.91124,-122.3085],[37.91809,-122.29384],[37.91931,-122.28657],[37.91455,-122.28182],[37.90909,-122.27954]],"12/26카스트로 · 미술관 · 금문교 노을":[[37.90909,-122.27954],[37.91455,-122.28182],[37.91931,-122.28657],[37.91816,-122.2937],[37.91119,-122.30863],[37.90222,-122.3034],[37.90082,-122.31121],[37.89351,-122.30762],[37.88629,-122.30925],[37.83778,-122.29668],[37.83223,-122.29401],[37.82844,-122.29504],[37.8253,-122.30565],[37.81795,-122.35412],[37.81353,-122.36168],[37.7862,-122.39073],[37.7756,-122.40582],[37.77358,-122.40682],[37.76916,-122.40622],[37.77024,-122.41965],[37.76964,-122.42633],[37.76142,-122.42617],[37.76089,-122.43501],[37.76269,-122.43508],[37.76424,-122.4331],[37.76245,-122.436],[37.76149,-122.45198],[37.76638,-122.45298],[37.76546,-122.47727],[37.77126,-122.47949],[37.77232,-122.48411],[37.78202,-122.48489],[37.78158,-122.49453],[37.78568,-122.50035],[37.78484,-122.50118],[37.78637,-122.49923],[37.78615,-122.49118],[37.78764,-122.48916],[37.78792,-122.4833],[37.79216,-122.48106],[37.79045,-122.4821],[37.79064,-122.48319],[37.79318,-122.48313],[37.79182,-122.48377],[37.79045,-122.4821],[37.78875,-122.48228],[37.78762,-122.4853],[37.78389,-122.48503],[37.78473,-122.46671],[37.79286,-122.40279],[37.79098,-122.40241],[37.79128,-122.39945],[37.7854,-122.39211],[37.8124,-122.36261],[37.81778,-122.35353],[37.82489,-122.30603],[37.82753,-122.29507],[37.83175,-122.2937],[37.8378,-122.29639],[37.87869,-122.30731],[37.88708,-122.30901],[37.89314,-122.30736],[37.90098,-122.31047],[37.90224,-122.30328],[37.91124,-122.3085],[37.91809,-122.29384],[37.91931,-122.28657],[37.91455,-122.28182],[37.90909,-122.27954]],"12/22도착":[[37.61724,-122.3842],[37.61493,-122.39698],[37.64158,-122.40586],[37.6565,-122.40632],[37.6707,-122.39184],[37.6782,-122.38828],[37.71161,-122.39562],[37.7378,-122.40787],[37.75255,-122.40283],[37.76014,-122.40628],[37.77384,-122.40641],[37.8124,-122.36261],[37.81751,-122.35412],[37.82798,-122.29448],[37.88539,-122.3088],[37.89301,-122.30735],[37.90098,-122.31047],[37.90224,-122.30328],[37.91124,-122.3085],[37.91809,-122.29384],[37.91931,-122.28657],[37.90909,-122.27954],[37.9106,-122.28026],[37.90085,-122.27718],[37.89184,-122.26713],[37.88608,-122.26661],[37.88657,-122.26237],[37.87508,-122.26016],[37.87552,-122.25682],[37.86959,-122.25231],[37.86881,-122.25835],[37.87029,-122.25913],[37.86881,-122.25835],[37.86808,-122.26597],[37.89184,-122.26713],[37.90297,-122.27786],[37.91056,-122.28015],[37.90909,-122.27954]],"12/23쇼핑 · 호두까기인형":[[37.90909,-122.27954],[37.91455,-122.28182],[37.91931,-122.28657],[37.91816,-122.2937],[37.91119,-122.30863],[37.90222,-122.3034],[37.90082,-122.31121],[37.89351,-122.30762],[37.88629,-122.30925],[37.83778,-122.29668],[37.83223,-122.29401],[37.82852,-122.29497],[37.8253,-122.30565],[37.81821,-122.35354],[37.81344,-122.36179],[37.78583,-122.39123],[37.78509,-122.39363],[37.78631,-122.39582],[37.7885,-122.39435],[37.78923,-122.39515],[37.78502,-122.40048],[37.78561,-122.40122],[37.78797,-122.4035],[37.78737,-122.40825],[37.7884,-122.40759],[37.7857,-122.40632],[37.78381,-122.42112],[37.77824,-122.42],[37.77825,-122.42101],[37.77889,-122.41496],[37.77252,-122.407],[37.7757,-122.40525],[37.78618,-122.3907],[37.8124,-122.36261],[37.81796,-122.35309],[37.82489,-122.30603],[37.82789,-122.29458],[37.83188,-122.29373],[37.8378,-122.29639],[37.88539,-122.3088],[37.89301,-122.30735],[37.90098,-122.31047],[37.90224,-122.30328],[37.91124,-122.3085],[37.91809,-122.29384],[37.91931,-122.28657],[37.91455,-122.28182],[37.90909,-122.27954]],"12/27증기기관차 · 미술":[[37.90909,-122.27954],[37.91034,-122.27958],[37.91053,-122.27764],[37.90924,-122.27662],[37.90899,-122.27306],[37.90669,-122.27173],[37.90708,-122.26998],[37.90433,-122.26952],[37.90218,-122.26551],[37.90151,-122.26579],[37.9005,-122.2651],[37.89701,-122.25994],[37.89423,-122.25783],[37.89459,-122.257],[37.89356,-122.25621],[37.8916,-122.25271],[37.89162,-122.24963],[37.88996,-122.2478],[37.88882,-122.24755],[37.88794,-122.24853],[37.88743,-122.24828],[37.88732,-122.24483],[37.88635,-122.24292],[37.88497,-122.24283],[37.88411,-122.24359],[37.88295,-122.24586],[37.88142,-122.24494],[37.88119,-122.24702],[37.88072,-122.2473],[37.87736,-122.24257],[37.87573,-122.24182],[37.87586,-122.23878],[37.87466,-122.23908],[37.87279,-122.2411],[37.87279,-122.2457],[37.87144,-122.24959],[37.86804,-122.24997],[37.86793,-122.25198],[37.86681,-122.25183],[37.86656,-122.25409],[37.86361,-122.25371],[37.86326,-122.25871],[37.844,-122.2614],[37.84346,-122.26495],[37.84617,-122.26531],[37.88089,-122.26934],[37.88238,-122.27076],[37.88549,-122.27122],[37.88696,-122.2723],[37.88891,-122.27241],[37.88965,-122.27143],[37.89256,-122.27446],[37.89721,-122.27577],[37.89964,-122.27763],[37.90204,-122.27643],[37.90304,-122.27791],[37.90721,-122.27938],[37.9086,-122.2805],[37.91056,-122.28015],[37.91034,-122.27958],[37.90909,-122.27954]],"12/30뮤어우즈 · 디스커버리 뮤지엄":[[37.90909,-122.27954],[37.91455,-122.28182],[37.91934,-122.28675],[37.91816,-122.2937],[37.91129,-122.30853],[37.91035,-122.30805],[37.90932,-122.31036],[37.90939,-122.31387],[37.91419,-122.32351],[37.91273,-122.32402],[37.91826,-122.32994],[37.92112,-122.33514],[37.92211,-122.35602],[37.92676,-122.36607],[37.92751,-122.38046],[37.93259,-122.39485],[37.93211,-122.40069],[37.93548,-122.44947],[37.94649,-122.49123],[37.94628,-122.4935],[37.94225,-122.49961],[37.94661,-122.50978],[37.94397,-122.51649],[37.93616,-122.51691],[37.9285,-122.51556],[37.91777,-122.51125],[37.90292,-122.51724],[37.90374,-122.52283],[37.90133,-122.52538],[37.90038,-122.52804],[37.901,-122.53093],[37.89637,-122.53862],[37.8996,-122.54227],[37.90114,-122.55357],[37.90266,-122.55679],[37.90215,-122.55847],[37.89344,-122.55727],[37.8943,-122.55998],[37.89658,-122.56153],[37.89284,-122.56576],[37.89402,-122.56769],[37.89343,-122.57175],[37.89213,-122.5696],[37.89237,-122.57164],[37.89192,-122.571],[37.89213,-122.5696],[37.89343,-122.57175],[37.89402,-122.56769],[37.89283,-122.56579],[37.89658,-122.56148],[37.8943,-122.55998],[37.89266,-122.55658],[37.88814,-122.55462],[37.88327,-122.55457],[37.88723,-122.55132],[37.88687,-122.54825],[37.88799,-122.54479],[37.88604,-122.54214],[37.88806,-122.54134],[37.88613,-122.53912],[37.8862,-122.53747],[37.88103,-122.5384],[37.87992,-122.53735],[37.87908,-122.52873],[37.88212,-122.52492],[37.87961,-122.52301],[37.88097,-122.52036],[37.88042,-122.51804],[37.87519,-122.50983],[37.87168,-122.50847],[37.87196,-122.50482],[37.86339,-122.49707],[37.85927,-122.48517],[37.85844,-122.48306],[37.85576,-122.48438],[37.85488,-122.48276],[37.85285,-122.48271],[37.85359,-122.48694],[37.8516,-122.4903],[37.85305,-122.49349],[37.85138,-122.4906],[37.84664,-122.48691],[37.84246,-122.4858],[37.83873,-122.48681],[37.83428,-122.48391],[37.83124,-122.48006],[37.80953,-122.47741],[37.80634,-122.47542],[37.80731,-122.47416],[37.80695,-122.47501],[37.80936,-122.47727],[37.83076,-122.47981],[37.83316,-122.48148],[37.83251,-122.47968],[37.8341,-122.48349],[37.83865,-122.48656],[37.84262,-122.48545],[37.84681,-122.4867],[37.85597,-122.49429],[37.85752,-122.49858],[37.86286,-122.50586],[37.87319,-122.50771],[37.88097,-122.51647],[37.90463,-122.51546],[37.91795,-122.51106],[37.92753,-122.5151],[37.93705,-122.51672],[37.94442,-122.51437],[37.94637,-122.51035],[37.94225,-122.49961],[37.94636,-122.49209],[37.93542,-122.44947],[37.93192,-122.4023],[37.93247,-122.39496],[37.92738,-122.38072],[37.92661,-122.36621],[37.92192,-122.35601],[37.92095,-122.33522],[37.91494,-122.32648],[37.91294,-122.32521],[37.91105,-122.32638],[37.91191,-122.32414],[37.91392,-122.3232],[37.90932,-122.31391],[37.90952,-122.30748],[37.91124,-122.3085],[37.91199,-122.30691],[37.91809,-122.29384],[37.91931,-122.28657],[37.91455,-122.28182],[37.90909,-122.27954]],"12/31출국":[[37.90909,-122.27954],[37.91931,-122.28657],[37.91816,-122.2937],[37.91119,-122.30863],[37.90222,-122.3034],[37.90082,-122.31121],[37.89351,-122.30762],[37.88629,-122.30925],[37.83223,-122.29401],[37.82859,-122.29489],[37.81789,-122.35426],[37.77436,-122.40666],[37.76009,-122.40646],[37.75252,-122.40303],[37.73778,-122.40803],[37.71153,-122.39584],[37.67825,-122.38849],[37.67094,-122.39189],[37.65656,-122.40649],[37.64175,-122.40617],[37.61424,-122.39781],[37.61484,-122.38538],[37.61724,-122.3842]]};
+let lay=L.layerGroup().addTo(M),sel=null;
+function draw(){
+  lay.clearLayers();const day=D[cur],on=new Set(day.r);
+  for(const k in P){if(on.has(k))continue;L.marker(P[k].ll,{icon:L.divIcon({className:'',html:'<div class="dot"></div>',iconSize:[9,9],iconAnchor:[5,5]}),title:P[k].n}).on('click',()=>pick(k)).addTo(lay)}
+  if(day.r.length>1){const rt=RT[day.d+day.t],ln=rt||day.r.map(k=>P[k].ll);L.polyline(ln,{color:'#fff',weight:7,opacity:.9}).addTo(lay);L.polyline(ln,rt?{color:'#c0362c',weight:4}:{color:'#c0362c',weight:4,dashArray:'8 6'}).addTo(lay)}
+  [...new Set(day.r)].forEach((k,i)=>{const lab=k==='home'?'집':(i+(day.r[0]==='home'?0:1));
+    L.marker(P[k].ll,{zIndexOffset:k===sel?1000:500,icon:L.divIcon({className:'',html:`<div class="mk${k==='home'?' h':''}${k===sel?' on':''}"><b>${lab}</b><span>${P[k].n}</span></div>`,iconSize:[0,0],iconAnchor:[13,13]})}).on('click',()=>pick(k)).addTo(lay)});
+}
+function fit(keys,anim=true){
+  const b=L.latLngBounds(keys.map(k=>P[k].ll));
+  if(b.getNorthEast().equals(b.getSouthWest()))M.setView(b.getCenter(),12,{animate:anim});
+  else M.fitBounds(b,{padding:[50,50],maxZoom:12.5,animate:anim&&!matchMedia('(prefers-reduced-motion:reduce)').matches});
+}
+function pick(k){sel=k;draw();const p=P[k];$('info').innerHTML=`<b>${p.n}</b><br>${p.a}<br><a href="${gd(k)}" target="_blank" rel="noopener">🧭 여기까지 길찾기</a> · <a href="${gm(k)}" target="_blank" rel="noopener">📍 구글맵에서 보기</a>`;
+  document.querySelectorAll('.tl li').forEach(li=>li.classList.toggle('hl',li.dataset.k===k))}
+$('zday').onclick=()=>fit(D[cur].r.length>1?D[cur].r:['home','tilden']);$('zall').onclick=()=>fit(Object.keys(P));
+
+const EK={mtyhotel:'🏨',lovers:'🌅',ssg:'🅿️',pag:'🅿️',np451:'🅿️',psq:'🅿️',castrolot:'🅿️',mcg:'🅿️',chinatown:'🏮',fairmont:'🍪',stfran:'🏰',legion:'🖼️',palace:'🏛️',tomo:'🍣',grotto:'🦀',baker:'🌅',ucb:'🎓',ghir:'🍫',castro:'🌈',badm:'🧸',sfo:'✈️',opera:'🩰',union:'🎄',deyoung:'🏺',calacad:'🔬',tilden:'🚂',whale:'🐋',aqua:'🐠',ggb:'🌉',pier39:'🦭',art:'🎨',muir:'🌲',sausal:'⛵',cable:'🚋',lombard:'🌸'};
+const em=(n,k)=>/저녁|점심/.test(n)?'🍽️':/낮잠|휴식|쉬/.test(n)?'😴':/출발|귀가|이동/.test(n)?'🚗':/산책/.test(n)?'🚶':EK[k]||(k==='home'?'🏠':'📍');
+/* day */
+function show(i,anim=true){
+  cur=i;sel=null;const x=D[i];try{localStorage.setItem('sf-day',i)}catch(e){}
+  if(location.hash!=='#day-'+(i+1))history.replaceState(null,'','#day-'+(i+1));
+  document.querySelectorAll('.tab').forEach((b,j)=>{b.classList.toggle('on',j===i);b.setAttribute('aria-pressed',j===i)});
+  document.querySelector('.tab.on').scrollIntoView({block:'nearest',inline:'nearest'});
+  $('bprev').disabled=i===0;$('bnext').disabled=i===D.length-1;const dl=k=>(k.pre?'출발':(+k.d.split('/')[1])+'일');$('bprev').textContent=i>0?'◀ '+dl(D[i-1]):'◀ 이전';$('bnext').textContent=i<D.length-1?dl(D[i+1])+' ▶':'다음 ▶';
+  $('dt').innerHTML=`${DE[i]} ${x.d} (${x.w})<small class="sub">${x.t}</small>`;$('dtag').textContent=x.pre?'✈️ 인천공항 제2터미널':x.out?'🥂 이모네와 외식':x.fam?'👨‍👩‍👧 세 식구 저녁':x.dn?'🍽️ 이모네 저녁':'🙂 저녁 자유';$('dsum').textContent=x.sum;
+  $('tl').innerHTML=x.it.map(([t,n,k,no,dl])=>`<li data-k="${k}"><span class="ic">${em(n,k)}</span><div class="x">${k?`<a class="pin" href="${gm(k)}" target="_blank" rel="noopener">${n}</a>`:`<b>${n}</b>`}<span class="t">${t}</span>${no?`<p>${no}</p>`:''}${dl&&LST[dl]?drop(LST[dl]):''}</div>${k?`<a class="pb" href="${gm(k)}" target="_blank" rel="noopener" aria-label="${n} 위치찾기"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path fill="#fff" d="M12 2a7 7 0 0 0-7 7c0 5.2 7 13 7 13s7-7.8 7-13a7 7 0 0 0-7-7zm0 9.5A2.5 2.5 0 1 1 12 6.5a2.5 2.5 0 0 1 0 5z"/></svg></a>`:''}</li>`).join('');
+  $('care').innerHTML=x.care.map(([c,w])=>`<li${w?' class="warn"':''}>${w?'<b>'+c+'</b>':c}</li>`).join('');
+  const pre=!!x.pre;$('wx').style.display='none';$('wxb').style.display=pre?'none':'';document.querySelector('.mapbox').style.display=pre?'none':'';document.querySelector('.main').classList.toggle('one',pre);document.querySelector('.all').style.display=pre?'':'none';
+  let pkd={};try{pkd=JSON.parse(localStorage.getItem('sf-pk')||'{}')}catch(e){}
+  $('pk').innerHTML=(x.pk||[]).map((c,j)=>{const id=x.d+x.t+j;return `<li><label><input type="checkbox" data-id="${id}" ${pkd[id]?'checked':''}><span>${c}</span></label></li>`}).join('');
+  $('bmap').style.visibility=pre?'hidden':'';
+  if(pre){$('info').textContent='';return}
+  const L=P[x.wx].ll,W=WX[x.wx],url=`https://forecast.weather.gov/MapClick.php?lat=${L[0]}&lon=${L[1]}`;
+  const days=Math.round((new Date(2026,11,+x.d.split('/')[1])-t0)/864e5);
+  const note=days>7?`예보는 ${days-7}일 뒤부터 확인 가능`:days>=0?'예보 확인 후 날씨를 골라 두세요':'지난 날짜';
+  const ic=wsel[i]!=null?WI[wsel[i]]:null;
+  $('wxb').innerHTML=`<span class="wi2">${ic?ic[0]:'🌤️'}</span><b>${W.hi}°</b><small>/${W.lo}°</small>`;$('wxb').href=url;$('wxb').setAttribute('aria-label',`${W.n} 12월 평년 최고 ${W.hi}도 최저 ${W.lo}도, 실시간 예보 열기`);
+  $('info').textContent='';
+  const ad=k=>encodeURIComponent(P[k].a),rr=x.r;let gu='https://www.google.com/maps/dir/?api=1&travelmode=driving';
+  if(rr.length>1){gu+='&origin='+ad(rr[0])+'&destination='+ad(rr[rr.length-1]);const mid=rr.slice(1,-1);if(mid.length)gu+='&waypoints='+mid.map(ad).join('%7C')}else gu='https://www.google.com/maps/search/?api=1&query='+ad(rr[0]);
+  $('groute').href=gu;
+  M.invalidateSize();draw();fit(x.r.length>1?x.r:['home','tilden'],anim);
+}
+$('bprev').onclick=()=>{if(cur>0){show(cur-1);scrollTo({top:0,behavior:'smooth'})}};$('bnext').onclick=()=>{if(cur<D.length-1){show(cur+1);scrollTo({top:0,behavior:'smooth'})}};$('bmap').onclick=()=>$('fig').scrollIntoView({behavior:'smooth',block:'center'});
+$('pk').addEventListener('change',e=>{const id=e.target.dataset.id;if(!id)return;let pkd={};try{pkd=JSON.parse(localStorage.getItem('sf-pk')||'{}')}catch(x){}pkd[id]=e.target.checked;try{localStorage.setItem('sf-pk',JSON.stringify(pkd))}catch(x){}});
+$('tabs').addEventListener('click',e=>{const b=e.target.closest('.tab');if(b)show(+b.dataset.i)});
+$('wx').addEventListener('click',e=>{const b=e.target.closest('[data-w]');if(!b)return;const w=+b.dataset.w;if(w<0)delete wsel[cur];else wsel[cur]=w;try{localStorage.setItem('sf-wx',JSON.stringify(wsel))}catch(x){}tabIcons();show(cur,false)});
+$('tl').addEventListener('click',e=>{const q=e.target.closest('.x p');if(q){q.classList.toggle('open');return}const b=e.target.closest('.pin2');if(b){pick(b.dataset.k);if(innerWidth<=860)$('fig').scrollIntoView({behavior:'smooth',block:'center'})}});
+document.addEventListener('keydown',e=>{if(e.target.closest('input'))return;if(e.key==='ArrowRight'&&cur<D.length-1)show(cur+1);if(e.key==='ArrowLeft'&&cur>0)show(cur-1)});
+addEventListener('hashchange',()=>{const m=location.hash.match(/^#day-(\d+)$/);if(m&&+m[1]-1!==cur&&+m[1]>=1&&+m[1]<=D.length)show(+m[1]-1)});
+
+/* lists */
+let done={};try{done=JSON.parse(localStorage.getItem('sf-chk')||'{}')}catch(e){}
+$('chk').innerHTML=CHK.map((c,i)=>`<li><label><input type="checkbox" id="c${i}" ${done[i]?'checked':''}><span>${c}</span></label></li>`).join('');
+$('chk').addEventListener('change',e=>{const i=e.target.id.slice(1);done[i]=e.target.checked;try{localStorage.setItem('sf-chk',JSON.stringify(done))}catch(x){}});
+$('hol').innerHTML=HOL.map(r=>`<tr><td><b>${r[0]}</b></td>${[r[1],r[2]].map(v=>`<td class="${/휴관|없음/.test(v)?'no':''}">${/휴관|없음/.test(v)?'❌ ':/확인/.test(v)?'❓ ':'✅ '}${v}</td>`).join('')}<td>${r[3]}</td></tr>`).join('');
+$('gen').innerHTML=GEN.map(([c,w])=>`<li${w?' class="warn"':''}>${w?'<b>'+c+'</b>':c}</li>`).join('');
+
+const ro=new ResizeObserver(()=>M.invalidateSize());ro.observe($('fig'));
+show(cur,false);
+}
+
+/* 헤더 진행 막대: 출발 전 할 일 체크 비율 */
+const chkBar=()=>{const a=[...document.querySelectorAll('#chk input[type=checkbox]')];if(!a.length)return;const n=a.filter(c=>c.checked).length,p=Math.round(n/a.length*100);const f=document.getElementById('dfill');if(f)f.style.width=Math.max(p,3)+'%';const t=document.getElementById('dchk');if(t)t.textContent=`✅ 출발 전 할 일 ${n}/${a.length} (${p}%)`};
+document.addEventListener('change',e=>{if(e.target.closest&&e.target.closest('#chk'))chkBar()});chkBar();
+</script>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</body>
+</html>
